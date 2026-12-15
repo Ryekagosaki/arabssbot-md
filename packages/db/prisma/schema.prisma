@@ -1,0 +1,136 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum UserRole {
+  USER
+  SUPERADMIN
+}
+
+enum PlanType {
+  SEWA_BOT
+  JADIBOT
+}
+
+enum SubStatus {
+  ACTIVE
+  GRACE
+  EXPIRED
+  SUSPENDED
+}
+
+enum BotStatus {
+  STOPPED
+  PAIRING
+  CONNECTED
+  ERROR
+}
+
+enum TxStatus {
+  PENDING
+  PAID
+  FAILED
+  EXPIRED
+}
+
+model User {
+  id            String         @id @default(cuid())
+  email         String         @unique
+  phone         String?        @unique
+  name          String
+  passwordHash  String?
+  googleId      String?        @unique
+  hasUsedTrial  Boolean        @default(false)
+  role          UserRole       @default(USER)
+  createdAt     DateTime       @default(now())
+  subscriptions Subscription[]
+  transactions  Transaction[]
+}
+
+model Plan {
+  id            String         @id @default(cuid())
+  slug          String         @unique
+  name          String
+  type          PlanType
+  priceIdr      Int
+  durationDays  Int
+  isTrial       Boolean        @default(false)
+  dailyAiLimit  Int            @default(30)
+  dailyDlLimit  Int            @default(50)
+  isActive      Boolean        @default(true)
+  subscriptions Subscription[]
+  transactions  Transaction[]
+}
+
+model Subscription {
+  id            String         @id @default(cuid())
+  userId        String
+  planId        String
+  status        SubStatus      @default(ACTIVE)
+  isTrial       Boolean        @default(false)
+  startedAt     DateTime       @default(now())
+  expiredAt     DateTime
+  user          User           @relation(fields: [userId], references: [id])
+  plan          Plan           @relation(fields: [planId], references: [id])
+  botInstance   BotInstance?
+  groupRentals  GroupRental[]
+  usageCounters UsageCounter[]
+}
+
+model BotInstance {
+  id             String       @id @default(cuid())
+  subscriptionId String       @unique
+  phoneNumber    String?
+  pairingCode    String?
+  status         BotStatus    @default(STOPPED)
+  isActiveSlot   Boolean      @default(false)
+  authDir        String
+  configEnc      String?
+  lastActiveAt   DateTime?
+  subscription   Subscription @relation(fields: [subscriptionId], references: [id])
+}
+
+model GroupRental {
+  id             String       @id @default(cuid())
+  subscriptionId String
+  workerId       String
+  groupJid       String
+  groupName      String?
+  expiredAt      DateTime
+  subscription   Subscription @relation(fields: [subscriptionId], references: [id])
+
+  @@unique([workerId, groupJid])
+}
+
+model Transaction {
+  id          String    @id @default(cuid())
+  userId      String
+  planId      String
+  orderId     String    @unique
+  amountIdr   Int
+  gateway     String    @default("tripay")
+  gatewayRef  String?
+  checkoutUrl String?
+  status      TxStatus  @default(PENDING)
+  paidAt      DateTime?
+  createdAt   DateTime  @default(now())
+  user        User      @relation(fields: [userId], references: [id])
+  plan        Plan      @relation(fields: [planId], references: [id])
+}
+
+model UsageCounter {
+  id             String       @id @default(cuid())
+  subscriptionId String
+  dateYmd        String
+  aiUsed         Int          @default(0)
+  dlUsed         Int          @default(0)
+  cmdTotal       Int          @default(0)
+  subscription   Subscription @relation(fields: [subscriptionId], references: [id])
+
+  @@unique([subscriptionId, dateYmd])
+}

@@ -1,0 +1,16 @@
+{
+  "name": "@arabsbot/db",
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "generate": "prisma generate",
+    "push": "prisma db push",
+    "seed": "node prisma/seed.js"
+  },
+  "dependencies": {
+    "@prisma/client": "^6.0.0"
+  },
+  "devDependencies": {
+    "prisma": "^6.0.0"
+  }
+}

@@ -1,0 +1,18 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+body {
+  background-color: #09090b;
+  color: #f4f4f5;
+  background-image:
+    radial-gradient(circle at 15% 15%, rgba(163, 230, 53, 0.08), transparent 35%),
+    radial-gradient(circle at 85% 80%, rgba(34, 211, 238, 0.08), transparent 35%);
+}
+
+.glass-brutal {
+  background: rgba(18, 18, 23, 0.72);
+  backdrop-filter: blur(14px);
+  border: 2px solid rgba(255, 255, 255, 0.16);
+  box-shadow: 5px 5px 0px 0px #a3e635;
+}

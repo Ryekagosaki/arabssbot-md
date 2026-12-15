@@ -1,3 +1,4 @@
+import { checkTenantCommandPolicy } from "../lib/tenant-guard.js";
 import { formatFriendlyError } from "../lib/graceful-errors.js";
 import { notifyOwnerAlert } from "../lib/owner-alert.js";
 import { getRoleFlags } from "../lib/command-acl.js";
@@ -449,6 +450,8 @@ export async function handleCommand(sock, msg, normalized, rawBody, trackSentId)
     }
 
   recordCommand(cmd);
+  const __tPolicy = checkTenantCommandPolicy(cmd);
+  if (!__tPolicy.allowed) { await reply(__tPolicy.reason).catch(() => {}); return; }
   const __cfg = loadBotConfig();
 
   const __runSafeCmd = async (tag, isHeavy, fn) => {
