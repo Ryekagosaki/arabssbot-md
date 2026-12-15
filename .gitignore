@@ -1,0 +1,9 @@
+node_modules/
+data/bot-settings.json
+.env
+auth_info*
+session*
+data/group-state.json
+data/logs/
+data/backups/
+data/release-manifest.json

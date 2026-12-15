@@ -1,0 +1,43 @@
+{
+  "name": "elaina-wa-bot",
+  "version": "2.0.0",
+  "description": "WhatsApp Bot dengan @rexxhayanasi/elaina-baileys, Pairing Code Default, Menu Button, 50 Command Aktif, dan Native Sound Sticker (.stickeraudio)",
+  "type": "module",
+  "main": "src/index.js",
+  "scripts": {
+    "start": "node --expose-gc src/index.js",
+    "qr": "node src/index.js --qr",
+    "check": "node scripts/check-all.mjs",
+    "backup": "node scripts/backup.mjs",
+    "doctor": "node scripts/doctor.mjs && npm run check",
+    "logs": "node scripts/logs.mjs",
+    "restore": "node scripts/restore.mjs",
+    "test": "node scripts/smoke-test.mjs",
+    "update-deps": "node scripts/update-deps.mjs",
+    "reset-session": "node scripts/reset-session.mjs",
+    "status": "node scripts/status.mjs",
+    "preflight": "node scripts/preflight.mjs && npm test && npm run status && npm run doctor",
+    "setup-boot": "bash scripts/setup-termux-boot.sh",
+    "manifest": "node scripts/manifest.mjs",
+    "verify": "node scripts/verify-manifest.mjs",
+    "prune": "node scripts/prune.mjs",
+    "ops": "node scripts/ops.mjs",
+    "prestart": "node scripts/bootstrap.mjs",
+    "daemon": "node scripts/run-loop.mjs",
+    "install-hooks": "node scripts/install-hooks.mjs",
+    "log-summary": "node scripts/log-summary.mjs",
+    "benchmark": "node scripts/benchmark.mjs"
+  },
+  "dependencies": {
+    "@rexxhayanasi/elaina-baileys": "^1.4.7",
+    "@whiskeysockets/baileys": "npm:@rexxhayanasi/elaina-baileys@^1.4.7",
+    "dotenv": "^16.4.5",
+    "jimp": "^1.6.1",
+    "pino": "^9.5.0",
+    "qrcode-terminal": "^0.12.0",
+    "wa-sound-sticker": "^1.0.1"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  }
+}

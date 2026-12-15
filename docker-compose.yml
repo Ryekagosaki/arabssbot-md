@@ -1,0 +1,11 @@
+services:
+  arabssbot:
+    build: .
+    container_name: arabssbot-md
+    restart: unless-stopped
+    mem_limit: 512m
+    volumes:
+      - ./data:/app/data
+      - ./auth_info:/app/auth_info
+    environment:
+      - NODE_ENV=production
