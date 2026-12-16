@@ -14,6 +14,7 @@ import {
 export default function LoginPage() {
   const router = useRouter();
   const [hasGoogle, setHasGoogle] = useState(false);
+  const [googleLoading, setGoogleLoading] = useState(false);
   const [mode, setMode] = useState('login');
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
@@ -22,40 +23,116 @@ export default function LoginPage() {
   const [error, setError] = useState('');
 
   useEffect(() => {
-    (async () => {
-      const providers = await getProviders();
-      setHasGoogle(Boolean(providers?.google));
-    })();
+    let mounted = true;
+
+    async function loadProviders() {
+      try {
+        const providers = await getProviders();
+
+        if (mounted) {
+          setHasGoogle(Boolean(providers?.google));
+        }
+      } catch (error) {
+        console.error('[Login] Failed to load providers:', error);
+
+        if (mounted) {
+          setHasGoogle(false);
+        }
+      }
+    }
+
+    loadProviders();
+
+    return () => {
+      mounted = false;
+    };
   }, []);
 
   async function handleSubmit(e) {
     e.preventDefault();
+
+    if (loading) return;
+
     setLoading(true);
     setError('');
 
     try {
+      const normalizedEmail = email.trim().toLowerCase();
+      const normalizedName = name.trim();
+
+      if (!normalizedEmail) {
+        throw new Error('Email wajib diisi.');
+      }
+
       if (mode === 'register') {
+        if (!normalizedName) {
+          throw new Error('Nama wajib diisi.');
+        }
+
+        if (password.length < 6) {
+          throw new Error('Password minimal 6 karakter.');
+        }
+
         const res = await fetch('/api/auth/register', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ name, email, password })
+          body: JSON.stringify({
+            name: normalizedName,
+            email: normalizedEmail,
+            password
+          })
         });
-        const data = await res.json();
-        if (!res.ok) throw new Error(data.error || 'Gagal mendaftar');
+
+        const data = await res.json().catch(() => ({}));
+
+        if (!res.ok) {
+          throw new Error(
+            data.error || 'Registrasi gagal. Silakan coba kembali.'
+          );
+        }
       }
 
       const loginRes = await signIn('credentials', {
-        email,
+        email: normalizedEmail,
         password,
         redirect: false
       });
 
-      if (loginRes?.error) throw new Error('Email atau password salah');
-      router.push('/dashboard');
+      if (!loginRes || loginRes.error) {
+        throw new Error('Email atau password salah.');
+      }
+
+      if (loginRes.ok) {
+        router.replace('/dashboard');
+        router.refresh();
+        return;
+      }
+
+      throw new Error('Login gagal. Silakan coba kembali.');
     } catch (err) {
-      setError(err.message);
+      setError(
+        err instanceof Error
+          ? err.message
+          : 'Terjadi kesalahan. Silakan coba kembali.'
+      );
     } finally {
       setLoading(false);
+    }
+  }
+
+  async function handleGoogleSignIn() {
+    if (googleLoading) return;
+
+    setGoogleLoading(true);
+    setError('');
+
+    try {
+      await signIn('google', {
+        callbackUrl: '/dashboard'
+      });
+    } catch (err) {
+      setError('Google OAuth gagal. Silakan coba kembali.');
+      setGoogleLoading(false);
     }
   }
 
@@ -172,10 +249,11 @@ export default function LoginPage() {
         {hasGoogle && (
           <button
             type="button"
-            onClick={() => signIn('google', { callbackUrl: '/dashboard' })}
+            onClick={handleGoogleSignIn}
+            disabled={googleLoading}
             className="w-full rounded-brutal border-2 border-white/25 bg-surface py-2.5 text-sm font-bold text-white transition hover:border-electric hover:text-electric"
           >
-            Lanjutkan dengan Google OAuth
+            {googleLoading ? 'Memproses...' : 'Lanjutkan dengan Google OAuth'}
           </button>
         )}
       </GlassPanel>
