@@ -163,7 +163,8 @@ export async function POST(req) {
       await prisma.botInstance.update({ where: { id: instanceId }, data: { status: 'STOPPED' } });
       return NextResponse.json({ ok: true });
     } catch (err) {
-      return NextResponse.json({ error: err?.message || 'Gagal menghentikan instance' }, { status: 500 });
+      console.error('[admin/overview FORCE_STOP]', err);
+      return NextResponse.json({ error: 'Gagal menghentikan instance' }, { status: 500 });
     }
   }
 
@@ -189,7 +190,8 @@ export async function POST(req) {
       });
       return NextResponse.json({ ok: true, subscriptionId, expiredAt });
     } catch (err) {
-      return NextResponse.json({ error: err?.message || 'Gagal memperpanjang subscription' }, { status: 500 });
+      console.error('[admin/overview EXTEND_SUB]', err);
+      return NextResponse.json({ error: 'Gagal memperpanjang subscription' }, { status: 500 });
     }
   }
 

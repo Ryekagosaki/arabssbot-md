@@ -79,6 +79,7 @@ export async function POST(req) {
 
     return NextResponse.json({ ok: true, transaction: tx, tripay: tripayRes?.data });
   } catch (err) {
-    return NextResponse.json({ error: err?.message || 'Checkout gagal' }, { status: 500 });
+    console.error('[checkout POST]', err);
+    return NextResponse.json({ error: 'Checkout gagal' }, { status: 500 });
   }
 }

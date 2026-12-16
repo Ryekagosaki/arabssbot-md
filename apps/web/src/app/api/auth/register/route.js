@@ -5,8 +5,16 @@ import { provisionFreeTrialIfEligible } from '../../../../lib/trial.js';
 
 export async function POST(req) {
   try {
-    const { email, password, name } = await req.json();
+    const body = await req.json();
+    const { email, password, name } = body;
     const cleanEmail = String(email || '').toLowerCase().trim();
+
+    // Validasi format email
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    if (!emailRegex.test(cleanEmail)) {
+      return NextResponse.json({ error: 'Format email tidak valid' }, { status: 400 });
+    }
+
     if (!cleanEmail || !password || password.length < 6) {
       return NextResponse.json(
         { error: 'Email wajib diisi & password minimal 6 karakter.' },
@@ -35,6 +43,7 @@ export async function POST(req) {
       { status: 201 }
     );
   } catch (err) {
-    return NextResponse.json({ error: err?.message || 'Register gagal' }, { status: 500 });
+    console.error('[register POST]', err);
+    return NextResponse.json({ error: 'Register gagal' }, { status: 500 });
   }
 }

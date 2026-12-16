@@ -111,11 +111,6 @@
 /* Removed dead classes: active, glassPanel, inactive */
 
 /* Responsive Adjustments */
-@media (max-width: 520px) {
-  .glassPanel {
-    padding: 1rem;
-  }
-}
 
 /* Reduce motion */
 @media (prefers-reduced-motion: reduce) {

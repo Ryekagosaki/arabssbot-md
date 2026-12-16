@@ -78,6 +78,7 @@ export async function PATCH(req, { params }) {
 
     return NextResponse.json({ ok: true, rental: updated });
   } catch (err) {
-    return NextResponse.json({ error: err?.message || 'Gagal mengupdate GroupRental' }, { status: 500 });
+    console.error('[rentals PATCH]', err);
+    return NextResponse.json({ error: 'Gagal mengupdate GroupRental' }, { status: 500 });
   }
 }

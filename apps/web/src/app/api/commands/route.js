@@ -44,6 +44,7 @@ export async function GET() {
     const total = seen.size;
     return NextResponse.json({ total, categories });
   } catch (err) {
-    return NextResponse.json({ total: 0, categories: [], error: err?.message });
+    console.error('[commands GET]', err);
+    return NextResponse.json({ total: 0, categories: [], error: 'Gagal memuat daftar command' });
   }
 }

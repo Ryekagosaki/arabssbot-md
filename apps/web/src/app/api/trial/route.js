@@ -180,8 +180,10 @@ export async function POST(req) {
     }, { status: 201 });
   } catch (err) {
     if (err?.status === 409 || err?.code === 'P2002') {
-      return NextResponse.json({ error: err?.message || 'Trial sudah digunakan' }, { status: 409 });
+      console.error('[trial POST]', err);
+      return NextResponse.json({ error: 'Trial sudah digunakan' }, { status: 409 });
     }
-    return NextResponse.json({ error: err?.message || 'Gagal mengaktifkan paket gratis' }, { status: 500 });
+    console.error('[trial POST]', err);
+    return NextResponse.json({ error: 'Gagal mengaktifkan paket gratis' }, { status: 500 });
   }
 }

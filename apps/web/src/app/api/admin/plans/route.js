@@ -50,9 +50,10 @@ export async function POST(req) {
     });
     return NextResponse.json({ ok: true, plan }, { status: 201 });
   } catch (err) {
+    console.error('[admin/plans POST]', err);
     if (err?.code === 'P2002') {
       return NextResponse.json({ error: 'Slug paket sudah digunakan.' }, { status: 409 });
     }
-    return NextResponse.json({ error: err?.message || 'Gagal membuat paket' }, { status: 500 });
+    return NextResponse.json({ error: 'Gagal membuat paket' }, { status: 500 });
   }
 }
