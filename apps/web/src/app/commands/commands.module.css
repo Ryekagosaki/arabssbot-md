@@ -1,3 +1,4 @@
+/* Commands page CSS */
 .page {
   width: 100%;
   max-width: 80rem;
@@ -43,7 +44,7 @@
   font-weight: 900;
   color: var(--ink);
   border: 2px solid rgba(255, 255, 255, 0.18);
-  border-radius: var(--brutal-radius);
+  border-radius: 0;
   background: transparent;
   text-decoration: none;
   font-family: var(--font-body), ui-sans-serif, system-ui, sans-serif;
@@ -67,7 +68,7 @@
   padding: 0.75rem 1rem;
   margin-bottom: 1.5rem;
   border: 2px solid var(--hot);
-  border-radius: var(--brutal-radius);
+  border-radius: 0;
   background: rgba(244, 63, 94, 0.12);
   color: var(--hot);
   font-size: 0.875rem;
@@ -80,7 +81,7 @@
   backdrop-filter: blur(14px);
   -webkit-backdrop-filter: blur(14px);
   border: 2px solid var(--line);
-  border-radius: var(--brutal-radius);
+  border-radius: 0;
   box-shadow: 4px 4px 0 0 var(--neon);
   padding: 1.25rem;
   margin-bottom: 2rem;
@@ -111,7 +112,7 @@
   font-family: var(--font-body), ui-sans-serif, system-ui, sans-serif;
   background: var(--void);
   border: 2px solid rgba(255, 255, 255, 0.18);
-  border-radius: var(--brutal-radius);
+  border-radius: 0;
   outline: none;
   transition: border-color 120ms ease;
 }
@@ -152,7 +153,7 @@
   height: 2rem;
   min-width: 2rem;
   border: 2px solid rgba(255, 255, 255, 0.18);
-  border-radius: var(--brutal-radius);
+  border-radius: 0;
   background: var(--void);
   color: var(--muted);
   cursor: pointer;
@@ -187,7 +188,7 @@
   font-weight: 900;
   font-family: var(--font-body), ui-sans-serif, system-ui, sans-serif;
   border: 2px solid rgba(255, 255, 255, 0.18);
-  border-radius: var(--brutal-radius);
+  border-radius: 0;
   background: transparent;
   color: var(--ink);
   cursor: pointer;
@@ -226,7 +227,7 @@
   backdrop-filter: blur(14px);
   -webkit-backdrop-filter: blur(14px);
   border: 2px solid var(--line);
-  border-radius: var(--brutal-radius);
+  border-radius: 0;
   box-shadow: 4px 4px 0 0 var(--neon);
   padding: 1.25rem;
   min-width: 0;
@@ -265,7 +266,7 @@
   font-size: 0.625rem;
   font-weight: 900;
   font-family: var(--font-mono), ui-monospace, monospace;
-  border-radius: var(--brutal-radius);
+  border-radius: 0;
   background: rgba(34, 211, 238, 0.2);
   color: var(--electric);
   border: 2px solid var(--electric);
@@ -289,7 +290,7 @@
   font-family: var(--font-mono), ui-monospace, monospace;
   letter-spacing: 0.06em;
   border: 2px solid rgba(255, 255, 255, 0.18);
-  border-radius: var(--brutal-radius);
+  border-radius: 0;
   background: var(--void);
   color: var(--ink);
   text-decoration: none;
@@ -350,32 +351,13 @@
   font-family: var(--font-body), ui-sans-serif, system-ui, sans-serif;
 }
 
-.loadingSpinner {
-  width: 2.5rem;
-  height: 2.5rem;
-  border: 3px solid rgba(255, 255, 255, 0.18);
-  border-top-color: var(--neon);
-  border-radius: 50%;
-  animation: spin 1s linear infinite;
-  margin-bottom: 1rem;
-}
-
-@keyframes spin {
-  to {
-    transform: rotate(360deg);
-  }
-}
+/* Removed dead class: loadingSpinner */
 
 .loadingState p {
   font-size: 0.875rem;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .loadingSpinner {
-    animation: none;
-    border-top-color: var(--neon);
-  }
-
   .backLink,
   .searchInput,
   .clearButton,

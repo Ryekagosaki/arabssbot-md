@@ -24,8 +24,21 @@ const jetbrainsMono = JetBrains_Mono({
 });
 
 export const metadata = {
-  title: 'ArabsBot MD — WhatsApp Bot SaaS (500+ Commands)',
-  description: 'Sewa Bot Grup & Jadibot 8-Digit Pairing Code di arabkoding.my.id'
+  title: 'ArabsBot MD — WhatsApp Bot SaaS (499 Commands)',
+  description: 'Sewa Bot Grup & Jadibot 8-Digit Pairing Code di arabkoding.my.id',
+  metadataBase: new URL(process.env.NEXTAUTH_URL || 'https://arabkoding.my.id'),
+  openGraph: {
+    title: 'ArabsBot MD — WhatsApp Bot SaaS',
+    description: 'Sewa Bot Grup & Jadibot 8-Digit Pairing Code di arabkoding.my.id',
+    type: 'website',
+    locale: 'id_ID',
+    siteName: 'ArabsBot MD'
+  },
+  twitter: {
+    card: 'summary_large_image',
+    title: 'ArabsBot MD — WhatsApp Bot SaaS',
+    description: 'Sewa Bot Grup & Jadibot 8-Digit Pairing Code di arabkoding.my.id'
+  }
 };
 
 export default function RootLayout({ children }) {

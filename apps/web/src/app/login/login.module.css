@@ -17,17 +17,6 @@
   color: #fff;
 }
 
-.tabBtn.active {
-  background: var(--neon);
-  color: var(--void);
-  border-color: var(--neon);
-}
-
-.tabBtn.inactive {
-  color: var(--muted);
-  background: transparent;
-}
-
 .tabBtn:focus-visible {
   outline: 3px solid var(--electric);
   outline-offset: 3px;
@@ -119,10 +108,7 @@
   outline-offset: 3px;
 }
 
-/* Glass Panel */
-.glassPanel {
-  padding: 1.5rem;
-}
+/* Removed dead classes: active, glassPanel, inactive */
 
 /* Responsive Adjustments */
 @media (max-width: 520px) {
@@ -131,6 +117,7 @@
   }
 }
 
+/* Reduce motion */
 @media (prefers-reduced-motion: reduce) {
   .btnPrimary,
   .btnPrimary:hover,
