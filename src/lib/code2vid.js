@@ -424,18 +424,60 @@ function stripCodeFences(raw) {
     .trim();
 }
 
+/**
+ * PERINGATAN KEAMANAN: node:vm BUKAN security boundary (dokumen resmi Node.js).
+ * Kode yang dieksekusi via vm.runInContext dapat melarikan diri dari sandbox
+ * melalui prototype chain. Sandbox di-hardening maksimal (Object.create(null)
+ * untuk menghilangkan prototype chain, nested objects di-freeze), tapi tetap
+ * dianggap berisiko untuk input tidak terpercaya. Batasi ukuran kode dan
+ * jangan expose endpoint ini tanpa autentikasi yang ketat.
+ */
+const MAX_CODE_LEN = 10 * 1024; // 10 KB
+
 export async function codeToVideo(rawCode) {
+  if (!rawCode || rawCode.length > MAX_CODE_LEN) {
+    throw new Error(`Kode terlalu panjang (maks ${MAX_CODE_LEN / 1024} KB)`);
+  }
   const userCode = stripCodeFences(rawCode);
+  if (!userCode || userCode.length > MAX_CODE_LEN) {
+    throw new Error(`Kode terlalu panjang (maks ${MAX_CODE_LEN / 1024} KB)`);
+  }
   const preCanvas = new Canvas2D(480, 480);
-  const sandbox = {
-    Math, Date, JSON, Array, Object, Number, String, Boolean, RegExp,
-    width: 480, height: 480, fps: 20, duration: 3,
-    PI: Math.PI, TWO_PI: Math.PI * 2, sin: Math.sin, cos: Math.cos, abs: Math.abs, min: Math.min, max: Math.max,
-    console: { log: () => {}, warn: () => {}, error: () => {} },
-    setTimeout: () => 0, clearTimeout: () => {}, requestAnimationFrame: () => 0,
-    canvas: preCanvas, ctx: preCanvas,
-    document: { createElement: () => preCanvas, querySelector: () => preCanvas, body: { style: {}, appendChild: () => {} }, documentElement: { style: {}, appendChild: () => {} } },
-  };
+  // Object.create(null) menghilangkan prototype chain, mencegah escape via
+  // __proto__ / constructor / prototype.
+  const sandbox = Object.create(null);
+  sandbox.Math = Math;
+  sandbox.Date = Date;
+  sandbox.JSON = JSON;
+  sandbox.Array = Array;
+  sandbox.Object = Object;
+  sandbox.Number = Number;
+  sandbox.String = String;
+  sandbox.Boolean = Boolean;
+  sandbox.RegExp = RegExp;
+  sandbox.width = 480;
+  sandbox.height = 480;
+  sandbox.fps = 20;
+  sandbox.duration = 3;
+  sandbox.PI = Math.PI;
+  sandbox.TWO_PI = Math.PI * 2;
+  sandbox.sin = Math.sin;
+  sandbox.cos = Math.cos;
+  sandbox.abs = Math.abs;
+  sandbox.min = Math.min;
+  sandbox.max = Math.max;
+  sandbox.console = Object.freeze({ log: () => {}, warn: () => {}, error: () => {} });
+  sandbox.setTimeout = () => 0;
+  sandbox.clearTimeout = () => {};
+  sandbox.requestAnimationFrame = () => 0;
+  sandbox.canvas = preCanvas;
+  sandbox.ctx = preCanvas;
+  sandbox.document = Object.freeze({
+    createElement: () => preCanvas,
+    querySelector: () => preCanvas,
+    body: Object.freeze({ style: {}, appendChild: () => {} }),
+    documentElement: Object.freeze({ style: {}, appendChild: () => {} }),
+  });
   const ctxVm = vm.createContext(sandbox);
   vm.runInContext(userCode, ctxVm, { timeout: 2000 });
 

@@ -1038,6 +1038,85 @@ export async function handleCommand(sock, msg, normalized, rawBody, trackSentId)
       return reply(`🔗 *Shortlink:*\n${buf.toString("utf-8")}`);
     }
 
+/**
+ * Evaluasi ekspresi matematika tanpa Function()/eval() (hindari RCE).
+ * Hanya mendukung angka, + - * / %, kurung, dan unary +/-.
+ */
+function safeEvalMath(expr) {
+  const tokens = [];
+  let i = 0;
+  while (i < expr.length) {
+    const ch = expr[i];
+    if (/\s/.test(ch)) { i++; continue; }
+    if (/[0-9.]/.test(ch)) {
+      let num = '';
+      while (i < expr.length && /[0-9.]/.test(expr[i])) { num += expr[i]; i++; }
+      tokens.push({ type: 'NUM', value: parseFloat(num) });
+      continue;
+    }
+    if ('+-*/%()'.includes(ch)) {
+      tokens.push({ type: ch === '(' ? 'LPAREN' : ch === ')' ? 'RPAREN' : 'OP', value: ch });
+      i++;
+      continue;
+    }
+    throw new Error('Karakter tidak valid dalam ekspresi matematika');
+  }
+  if (tokens.length === 0) throw new Error('Ekspresi kosong');
+
+  let pos = 0;
+  const peek = () => pos < tokens.length ? tokens[pos] : null;
+  const consume = () => tokens[pos++];
+
+  const parseExpression = () => {
+    let left = parseTerm();
+    while (true) {
+      const t = peek();
+      if (t && t.type === 'OP' && (t.value === '+' || t.value === '-')) {
+        consume();
+        const right = parseTerm();
+        left = t.value === '+' ? left + right : left - right;
+      } else break;
+    }
+    return left;
+  };
+
+  const parseTerm = () => {
+    let left = parseFactor();
+    while (true) {
+      const t = peek();
+      if (t && t.type === 'OP' && (t.value === '*' || t.value === '/' || t.value === '%')) {
+        consume();
+        const right = parseFactor();
+        if (t.value === '*') left = left * right;
+        else if (t.value === '/') { if (right === 0) throw new Error('Pembagian dengan nol'); left = left / right; }
+        else left = left % right;
+      } else break;
+    }
+    return left;
+  };
+
+  const parseFactor = () => {
+    const t = peek();
+    if (t && t.type === 'OP' && t.value === '-') { consume(); return -parseFactor(); }
+    if (t && t.type === 'OP' && t.value === '+') { consume(); return parseFactor(); }
+    if (t && t.type === 'LPAREN') {
+      consume();
+      const val = parseExpression();
+      const t2 = peek();
+      if (!t2 || t2.type !== 'RPAREN') throw new Error('Kurung tutup hilang');
+      consume();
+      return val;
+    }
+    if (t && t.type === 'NUM') { consume(); return t.value; }
+    throw new Error('Ekspresi matematika tidak valid');
+  };
+
+  const result = parseExpression();
+  if (pos !== tokens.length) throw new Error('Token tersisa di akhir ekspresi');
+  if (!Number.isFinite(result)) throw new Error('Hasil tidak valid');
+  return result;
+}
+
     if (cmd === "ipinfo") {
       const ip = text || "";
       const info = await fetchJson(`https://ipwho.is/${encodeURIComponent(ip)}`);
@@ -1053,8 +1132,12 @@ export async function handleCommand(sock, msg, normalized, rawBody, trackSentId)
       if (!/^[0-9+\-*/().\s%]+$/.test(text)) {
         return reply("❌ Hanya karakter matematika dasar (+ - * / % ( )) yang diizinkan.");
       }
-      const result = Function(`"use strict"; return (${text})`)();
-      return reply(`🧮 *${text}* = *${result}*`);
+      try {
+        const result = safeEvalMath(text);
+        return reply(`🧮 *${text}* = *${result}*`);
+      } catch (err) {
+        return reply(`❌ ${err.message}`);
+      }
     }
 
     if (cmd === "pass") {
