@@ -123,6 +123,59 @@
   transform: translate3d(0, 0, var(--plane-z, -800px)) rotateY(var(--plane-rot-y, 15deg));
 }
 
+.planePair {
+  left: 8%;
+  top: 20%;
+}
+
+.planeLaunch {
+  left: 15%;
+  top: 26%;
+}
+
+.planeCommand {
+  left: 9%;
+  top: 21%;
+}
+
+.planeScale {
+  left: 17%;
+  top: 27%;
+}
+
+/* Responsive breakpoints for plane positions */
+
+@media (max-width: 1439px) {
+  .planePair { left: 6%; top: 18%; }
+  .planeLaunch { left: 13%; top: 22%; }
+  .planeCommand { left: 8%; top: 18%; }
+  .planeScale { left: 15%; top: 24%; }
+}
+
+@media (max-width: 1023px) {
+  .planePair { left: 5%; top: 15%; }
+  .planeLaunch { left: 12%; top: 20%; }
+  .planeCommand { left: 7%; top: 16%; }
+  .planeScale { left: 14%; top: 22%; }
+}
+
+@media (max-width: 767px) {
+  .planePair { left: 6%; top: 14%; }
+  .planeLaunch { left: 13%; top: 18%; }
+  .planeCommand { left: 6%; top: 15%; }
+  .planeScale { left: 15%; top: 20%; }
+}
+
+@media (max-width: 320px) {
+  .plane { width: min(90vw, 300px); min-height: 160px; padding: 0.85rem; }
+  .planePair { left: 5%; top: 12%; }
+  .planeLaunch { left: 12%; top: 16%; }
+  .planeCommand { left: 5%; top: 13%; }
+  .planeScale { left: 14%; top: 18%; }
+  .wordmark { left: 3%; font-size: clamp(2rem, 20vw, 5rem); }
+  .stepCard { padding: 0.85rem; }
+}
+
 .planeTag,
 .planeFoot {
   display: block;

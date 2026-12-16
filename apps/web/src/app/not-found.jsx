@@ -9,17 +9,13 @@ export default function NotFoundPage() {
         boxShadow: 'none'
       }}
     >
-      <div className="min-h-screen p-8 flex flex-col items-center gap-4">
+      <div className="min-h-screen flex flex-col items-center justify-center gap-4 p-8 text-center">
         <h1 className="text-neon text-6xl font-display font-bold">404</h1>
         <p className="text-zinc-400 mb-6">Halaman tidak ditemukan</p>
 
-        <BrutalLink href="/" variant="ghost" className="brutal-btn font-display text-sm uppercase tracking-wide">
-          Kembali ke Beranda
-        </BrutalLink>
+        <BrutalLink href="/" variant="ghost">Kembali ke Beranda</BrutalLink>
 
-        <BrutalLink href="/commands" variant="ghost" className="brutal-btn font-display text-sm uppercase tracking-wide">
-          Lihat Commands
-        </BrutalLink>
+        <BrutalLink href="/commands" variant="ghost">Lihat Commands</BrutalLink>
       </div>
     </div>
   );

@@ -55,8 +55,7 @@ export default function DeepScrollStage() {
       current: 0,
       active: 0,
       frame: 0,
-      enabled: false,
-      lastScrollY: 0
+      enabled: false
     };
 
     // One scroll pass: camera progress + active chapter from a fixed reading line (55% viewport).

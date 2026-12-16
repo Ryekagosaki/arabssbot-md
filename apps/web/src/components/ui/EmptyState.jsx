@@ -3,7 +3,7 @@ import { Info } from 'lucide-react';
 import { BrutalButton } from './index';
 
 export function EmptyState({
-  icon = <Info className="h-10 w-10 text-zinc-500" />,
+  icon = <Info className="h-10 w-10 text-zinc-400" />,
   title = 'Tidak ada data ditemukan',
   description = 'Belum ada konten yang tersedia di halaman ini.',
   action,

@@ -110,7 +110,7 @@ select:focus-visible,
 summary:focus-visible {
   outline: 3px solid var(--electric);
   outline-offset: 3px;
-  border-radius: 2px;
+  border-radius: var(--brutal-radius);
 }
 
 .wrap {
@@ -515,9 +515,6 @@ summary:focus-visible {
 }
 
 .closing-grid {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
   gap: 3rem;
   min-height: 100svh;
   padding-block: 5rem;
