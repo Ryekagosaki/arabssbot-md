@@ -5,10 +5,10 @@ import { signIn, getProviders } from 'next-auth/react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { Bot, Sparkles } from 'lucide-react';
+import styles from './login.module.css';
 import {
   GlassPanel,
-  BrutalButton,
-  StatusBadge
+  BrutalButton
 } from '../../components/ui';
 
 export default function LoginPage() {
@@ -66,11 +66,12 @@ export default function LoginPage() {
       </Link>
 
       <GlassPanel className="p-7">
-        <div className="mb-5 flex rounded-xl border-2 border-white/15 bg-void p-1">
+        <div className={`mb-5 flex ${styles.tabBtn} border-2 border-white/15 bg-void p-1`}>
           <button
             type="button"
-            onClick={() => setMode('login')}
-            className={`flex-1 rounded-lg py-2 text-sm font-black transition ${
+            aria-pressed={mode === 'login'}
+            onClick={() => { setMode('login'); setError(''); }}
+            className={`flex-1 py-2 text-sm font-black transition ${
               mode === 'login' ? 'bg-neon text-void' : 'text-zinc-400 hover:text-white'
             }`}
           >
@@ -78,8 +79,9 @@ export default function LoginPage() {
           </button>
           <button
             type="button"
-            onClick={() => setMode('register')}
-            className={`flex-1 rounded-lg py-2 text-sm font-black transition ${
+            aria-pressed={mode === 'register'}
+            onClick={() => { setMode('register'); setError(''); }}
+            className={`flex-1 py-2 text-sm font-black transition ${
               mode === 'register' ? 'bg-electric text-void' : 'text-zinc-400 hover:text-white'
             }`}
           >
@@ -88,13 +90,13 @@ export default function LoginPage() {
         </div>
 
         {mode === 'register' && (
-          <div className="mb-4 flex items-center gap-2 rounded-xl border border-neon/40 bg-neon/10 px-3 py-2 text-xs font-bold text-neon">
+          <div className="mb-4 flex items-center gap-2 rounded-brutal border border-neon/40 bg-neon/10 px-3 py-2 text-xs font-bold text-neon">
             <Sparkles className="h-4 w-4 shrink-0" /> Akun baru langsung dapat 1x Free Trial Jadibot 24 Jam!
           </div>
         )}
 
         {error && (
-          <div role="alert" className="mb-4 rounded-xl border-2 border-hot bg-hot/15 px-3 py-2 text-xs font-bold text-hot">
+          <div role="alert" className={`mb-4 ${styles.errorMessage}`}>
             {error}
           </div>
         )}
@@ -112,7 +114,7 @@ export default function LoginPage() {
                 value={name}
                 onChange={(e) => setName(e.target.value)}
                 placeholder="Azmi"
-                className="w-full rounded-xl border-2 border-white/20 bg-void px-3.5 py-2.5 text-sm text-white focus:border-neon focus:outline-none"
+                className={`w-full ${styles.inputField}`}
               />
             </div>
           )}
@@ -128,7 +130,7 @@ export default function LoginPage() {
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               placeholder="kamu@email.com"
-              className="w-full rounded-xl border-2 border-white/20 bg-void px-3.5 py-2.5 text-sm text-white focus:border-neon focus:outline-none"
+              className={`w-full ${styles.inputField}`}
             />
           </div>
 
@@ -145,7 +147,7 @@ export default function LoginPage() {
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               placeholder="Minimal 6 karakter"
-              className="w-full rounded-xl border-2 border-white/20 bg-void px-3.5 py-2.5 text-sm text-white focus:border-neon focus:outline-none"
+              className={`w-full ${styles.inputField}`}
             />
             <span id={`${mode}-password-hint`} className="sr-only">
               Minimal 6 karakter
@@ -155,21 +157,23 @@ export default function LoginPage() {
           <BrutalButton
             type="submit"
             disabled={loading}
-            className="w-full rounded-xl border-2 border-white bg-neon py-3 text-sm font-black text-void shadow-brutal-white transition hover:-translate-y-0.5 disabled:opacity-50"
+            className={`w-full ${styles.btnPrimary}`}
           >
             {loading ? 'Memproses...' : mode === 'login' ? 'Masuk ke Dashboard' : 'Buat Akun & Klaim Trial'}
           </BrutalButton>
         </form>
 
-        <div className="my-5 flex items-center gap-3 text-xs font-bold text-zinc-500">
-          <div className="h-px flex-1 bg-white/15" /> ATAU <div className="h-px flex-1 bg-white/15" />
-        </div>
+        {hasGoogle && (
+          <div className="my-5 flex items-center gap-3 text-xs font-bold text-zinc-500">
+            <div className="h-px flex-1 bg-white/15" /> ATAU <div className="h-px flex-1 bg-white/15" />
+          </div>
+        )}
 
         {hasGoogle && (
           <button
             type="button"
             onClick={() => signIn('google', { callbackUrl: '/dashboard' })}
-            className="w-full rounded-xl border-2 border-white/25 bg-surface py-2.5 text-sm font-bold text-white transition hover:border-electric hover:text-electric"
+            className="w-full rounded-brutal border-2 border-white/25 bg-surface py-2.5 text-sm font-bold text-white transition hover:border-electric hover:text-electric"
           >
             Lanjutkan dengan Google OAuth
           </button>

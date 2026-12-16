@@ -32,9 +32,19 @@ export function BrutalLink({ href, children, variant = 'primary', className = ''
   );
 }
 
+function extractText(node) {
+  if (node == null || typeof node === 'boolean') return '';
+  if (typeof node === 'string' || typeof node === 'number') return String(node);
+  if (Array.isArray(node)) return node.map(extractText).join('');
+  if (typeof node === 'object' && node.props) {
+    return extractText(node.props.children);
+  }
+  return '';
+}
+
 export function BrutalButton({ children, variant = 'primary', className = '', type = 'button', disabled, onClick, asChild, ...rest }) {
   const baseClass = `brutal-btn font-display text-sm uppercase tracking-wide ${variants[variant]} ${className}`.trim();
-  const hasVisibleText = React.Children.count(children) > 0 && String(children ?? '').trim().length > 0;
+  const hasVisibleText = extractText(children).trim().length > 0;
   const ariaLabel = rest['aria-label'];
 
   if (asChild) {
@@ -101,7 +111,7 @@ export function TerminalWindow({ label = 'TERMINAL', status = 'CONNECTED', child
           <span className="h-2.5 w-2.5 border-2 border-neon bg-neon" />
           <span className="brutal-kicker ml-2 text-electric">{label}</span>
         </div>
-        <span className="brutal-kicker text-zinc-500">{status}</span>
+        <span className="brutal-kicker text-zinc-400">{status}</span>
       </div>
       <div className="p-5 font-mono text-sm">
         {children}

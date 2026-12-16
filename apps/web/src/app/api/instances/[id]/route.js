@@ -4,7 +4,7 @@ import { authOptions } from '../../../../lib/auth.js';
 import { prisma } from '../../../../lib/prisma.js';
 import { findOwnedInstance } from '../../../../lib/instance-access.js';
 import { encryptJson, decryptJson } from '../../../../../../../packages/shared/crypto.js';
-import { orchFetch } from '../../../../lib/orchestrator.js';
+import { orchFetch, getSlotsStatus } from '../../../../lib/orchestrator.js';
 
 export async function PATCH(req, { params }) {
   const session = await getServerSession(authOptions);
@@ -17,7 +17,12 @@ export async function PATCH(req, { params }) {
     return NextResponse.json({ error: access.error }, { status: access.status });
   }
 
-  const body = await req.json();
+  let body;
+  try {
+    body = await req.json();
+  } catch {
+    return NextResponse.json({ error: 'Body JSON tidak valid' }, { status: 400 });
+  }
   const { botName, prefix, apiKeys, restart } = body;
 
   const config = decryptJson(access.instance.configEnc);
@@ -37,9 +42,25 @@ export async function PATCH(req, { params }) {
     data: { configEnc: encryptJson(config) }
   });
 
-  // Jika diminta restart, kirim config terbaru ke orchestrator agar worker
-  // segera menggunakan nama/prefix/key baru tanpa menunggu restart manual.
+  // Jika diminta restart, verifikasi langganan aktif dan ketersediaan slot VPS.
   if (restart === true) {
+    const sub = access.instance.subscription;
+    const now = new Date();
+    if (!sub || sub.status !== 'ACTIVE' || !sub.expiredAt || sub.expiredAt <= now) {
+      return NextResponse.json({ error: 'Langganan tidak aktif atau sudah expired.' }, { status: 403 });
+    }
+    const slots = await getSlotsStatus();
+    if (slots.offline) {
+      return NextResponse.json({ error: 'Orchestrator sedang offline. Coba beberapa saat lagi.' }, { status: 503 });
+    }
+    const alreadyRunning = access.instance.status === 'CONNECTED';
+    if (!alreadyRunning && slots.active >= slots.max) {
+      return NextResponse.json(
+        { error: `Slot VPS penuh (${slots.active}/${slots.max}). Coba beberapa saat lagi.` },
+        { status: 429 }
+      );
+    }
+
     const orchRes = await orchFetch('/instances/start', {
       method: 'POST',
       body: JSON.stringify({

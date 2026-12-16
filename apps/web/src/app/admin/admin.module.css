@@ -45,6 +45,7 @@
   display: grid;
   gap: 1rem;
   grid-template-columns: 1fr;
+  align-items: end;
 }
 
 @media (min-width: 640px) {

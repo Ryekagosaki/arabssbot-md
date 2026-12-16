@@ -218,53 +218,55 @@ summary:focus-visible {
   transform: scaleX(1);
 }
 
-.glass-brutal {
-  background: rgba(18, 18, 23, 0.72);
-  backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
-  border: 2px solid var(--line);
-  border-radius: var(--brutal-radius);
-  box-shadow: 4px 4px 0 0 var(--neon);
-}
+@layer components {
+  .glass-brutal {
+    background: rgba(18, 18, 23, 0.72);
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+    border: 2px solid var(--line);
+    border-radius: var(--brutal-radius);
+    box-shadow: 4px 4px 0 0 var(--neon);
+  }
 
-.brutal-panel {
-  background: var(--surface-raised);
-  border: 2px solid var(--ink);
-  border-radius: var(--brutal-radius);
-  box-shadow: 4px 4px 0 0 var(--neon);
-}
+  .brutal-panel {
+    background: var(--surface-raised);
+    border: 2px solid var(--ink);
+    border-radius: var(--brutal-radius);
+    box-shadow: 4px 4px 0 0 var(--neon);
+  }
 
-.brutal-btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.5rem;
-  border: 3px solid var(--ink);
-  border-radius: var(--brutal-radius);
-  background: var(--neon);
-  color: var(--void);
-  font-weight: 900;
-  padding: 0.75rem 1.25rem;
-  box-shadow: 4px 4px 0 0 var(--ink);
-  transform: translate(0, 0);
-  transition: transform 120ms ease, box-shadow 120ms ease, background-color 120ms ease;
-}
+  .brutal-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    border: 3px solid var(--ink);
+    border-radius: var(--brutal-radius);
+    background: var(--neon);
+    color: var(--void);
+    font-weight: 900;
+    padding: 0.75rem 1.25rem;
+    box-shadow: 4px 4px 0 0 var(--ink);
+    transform: translate(0, 0);
+    transition: transform 120ms ease, box-shadow 120ms ease, background-color 120ms ease;
+  }
 
-.brutal-btn:hover {
-  transform: translate(-2px, -2px);
-  box-shadow: 8px 8px 0 0 var(--ink);
-}
+  .brutal-btn:hover {
+    transform: translate(-2px, -2px);
+    box-shadow: 8px 8px 0 0 var(--ink);
+  }
 
-.brutal-btn:active {
-  transform: translate(2px, 2px);
-  box-shadow: 4px 4px 0 0 var(--ink);
-}
+  .brutal-btn:active {
+    transform: translate(2px, 2px);
+    box-shadow: 4px 4px 0 0 var(--ink);
+  }
 
-.brutal-btn:disabled {
-  opacity: 0.55;
-  cursor: not-allowed;
-  transform: none;
-  box-shadow: 4px 4px 0 0 var(--ink);
+  .brutal-btn:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+    transform: none;
+    box-shadow: 4px 4px 0 0 var(--ink);
+  }
 }
 
 .brutal-kicker {
@@ -561,7 +563,7 @@ summary:focus-visible {
   justify-content: space-between;
   gap: 1rem;
   padding-block: 1.25rem;
-  border-top: 2px solid var(--void);
+  border-top: 2px solid var(--line);
   font-family: var(--font-mono), monospace;
   font-size: 0.7rem;
   font-weight: 800;

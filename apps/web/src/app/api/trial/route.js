@@ -37,15 +37,20 @@ export async function POST(req) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
 
-  const ip = req.headers.get('x-forwarded-for') || 'unknown';
+  const ip = (req.headers.get('x-forwarded-for') || 'unknown').split(',')[0].trim();
   if (!__rateCheck(ip)) {
     return NextResponse.json({ error: 'Terlalu banyak percobaan. Coba lagi nanti.' }, { status: 429 });
   }
 
+  let body;
   try {
-    const body = await req.json();
-    const { planId, groupJid } = body;
+    body = await req.json();
+  } catch {
+    return NextResponse.json({ error: 'Body JSON tidak valid' }, { status: 400 });
+  }
+  const { planId, groupJid } = body;
 
+  try {
     if (!planId) {
       return NextResponse.json({ error: 'planId wajib diisi' }, { status: 400 });
     }
@@ -55,15 +60,21 @@ export async function POST(req) {
       return NextResponse.json({ error: 'Paket gratis tidak ditemukan atau tidak aktif.' }, { status: 404 });
     }
 
-    // 1 user hanya boleh mengklaim paket trial (priceIdr === 0) maksimal 1 kali.
-    const hasTrial = await prisma.subscription.findFirst({
-      where: {
-        userId: session.user.id,
-        plan: { priceIdr: 0 },
-      },
-      select: { id: true },
-    });
-    if (hasTrial) {
+    // Cek trial paralel: user.hasUsedTrial dan subscription paket gratis yang aktif.
+    const [userRecord, existingPaidTrial] = await Promise.all([
+      prisma.user.findUnique({
+        where: { id: session.user.id },
+        select: { hasUsedTrial: true },
+      }),
+      prisma.subscription.findFirst({
+        where: {
+          userId: session.user.id,
+          plan: { priceIdr: 0 },
+        },
+        select: { id: true },
+      }),
+    ]);
+    if (userRecord?.hasUsedTrial || existingPaidTrial) {
       return NextResponse.json(
         { error: 'Anda sudah pernah mengaktifkan paket gratis/trial. 1x per user.' },
         { status: 409 }
@@ -73,6 +84,32 @@ export async function POST(req) {
     const now = new Date();
     const durationMs = Math.min(plan.durationDays, 180) * 24 * 60 * 60 * 1000;
     const expiredAt = new Date(now.getTime() + durationMs);
+
+    let normalizedGid = null;
+    // Untuk SEWA_BOT: normalisasi dan validasi groupJid SEBELUM transaksi.
+    if (plan.type === 'SEWA_BOT') {
+      normalizedGid = normalizeGroupJid(groupJid);
+      const invalid = validateGroupJid(normalizedGid);
+      if (invalid) {
+        return NextResponse.json({ error: invalid }, { status: 400 });
+      }
+      const existingRental = await prisma.groupRental.findUnique({
+        where: { workerId_groupJid: { workerId: OWNER_WORKER_ID, groupJid: normalizedGid } },
+        include: { subscription: { select: { userId: true, status: true, expiredAt: true } } }
+      });
+      const rentalNow = new Date();
+      if (
+        existingRental &&
+        existingRental.subscription.userId !== session.user.id &&
+        existingRental.expiredAt > rentalNow &&
+        existingRental.subscription.status === 'ACTIVE'
+      ) {
+        return NextResponse.json(
+          { error: 'Group JID sedang aktif disewa oleh pengguna lain.' },
+          { status: 409 }
+        );
+      }
+    }
 
     const result = await prisma.$transaction(async (db) => {
       const existingTrial = await db.subscription.findFirst({
@@ -85,7 +122,11 @@ export async function POST(req) {
         where: { id: session.user.id, hasUsedTrial: false },
         data: { hasUsedTrial: true },
       });
-      if (claim.count !== 1) return { conflict: true };
+      if (claim.count === 0) {
+        const err = new Error('Trial sudah digunakan');
+        err.status = 409;
+        throw err;
+      }
 
       const subscription = await db.subscription.create({
         data: {
@@ -99,20 +140,15 @@ export async function POST(req) {
       });
 
       if (plan.type === 'SEWA_BOT') {
-        const gid = normalizeGroupJid(groupJid);
-        const invalid = validateGroupJid(gid);
-        if (invalid) {
-          throw new Error(invalid);
-        }
         await db.groupRental.create({
           data: {
             subscriptionId: subscription.id,
             workerId: OWNER_WORKER_ID,
-            groupJid: gid,
+            groupJid: normalizedGid,
             expiredAt,
           },
         });
-        return { subscription, rental: true, groupJid: gid };
+        return { subscription, rental: true, groupJid: normalizedGid };
       }
 
       // JADIBOT: buat BotInstance STOPPED agar user bisa mulai pairing nanti.
@@ -143,7 +179,9 @@ export async function POST(req) {
       ...(result.rental ? { groupJid: result.groupJid, workerId: OWNER_WORKER_ID } : { instanceId: result.instanceId }),
     }, { status: 201 });
   } catch (err) {
-    // prisma.$transaction akan melempar error validasi GroupRental; tangkap dengan pesan ramah.
+    if (err?.status === 409 || err?.code === 'P2002') {
+      return NextResponse.json({ error: err?.message || 'Trial sudah digunakan' }, { status: 409 });
+    }
     return NextResponse.json({ error: err?.message || 'Gagal mengaktifkan paket gratis' }, { status: 500 });
   }
 }

@@ -33,9 +33,9 @@ function LoadingSkeleton() {
       <Loader2 className="h-8 w-8 animate-spin mb-3 text-neon" aria-hidden="true" />
       <p>Memuat command...</p>
       <div className="mt-4 flex w-full max-w-xs flex-col gap-2">
-        <div className="h-3 w-full rounded-full bg-zinc-800/50 animate-pulse" />
-        <div className="h-3 w-3/4 rounded-full bg-zinc-800/50 animate-pulse" />
-        <div className="h-3 w-1/2 rounded-full bg-zinc-800/50 animate-pulse" />
+        <div className="h-3 w-full rounded-brutal bg-zinc-800/50 animate-pulse" />
+        <div className="h-3 w-3/4 rounded-brutal bg-zinc-800/50 animate-pulse" />
+        <div className="h-3 w-1/2 rounded-brutal bg-zinc-800/50 animate-pulse" />
       </div>
     </div>
   );
@@ -75,7 +75,6 @@ export default function CommandsPage() {
   const [error, setError] = useState('');
   const [isLoading, setIsLoading] = useState(true);
   const catButtonsRef = useRef([]);
-  const chipRefs = useRef({});
 
   const fetchCommands = useCallback(async () => {
     setIsLoading(true);
@@ -105,7 +104,6 @@ export default function CommandsPage() {
 
   const handleSearchKeyDown = (e) => {
     if (e.key === 'Escape') {
-      e.currentTarget.value = '';
       setQuery('');
       e.currentTarget.blur();
     }
@@ -122,16 +120,6 @@ export default function CommandsPage() {
       e.preventDefault();
       setSelectedCat(catKeys[newIndex]);
       catButtonsRef.current[newIndex]?.focus();
-    }
-  };
-
-  const handleChipKeyDown = (e, catKey, chipIndex, commands) => {
-    let newIndex = chipIndex;
-    if (e.key === 'ArrowRight' && chipIndex < commands.length - 1) newIndex = chipIndex + 1;
-    if (e.key === 'ArrowLeft' && chipIndex > 0) newIndex = chipIndex - 1;
-    if (newIndex !== chipIndex) {
-      e.preventDefault();
-      chipRefs.current[catKey]?.[newIndex]?.focus();
     }
   };
 
@@ -157,8 +145,6 @@ export default function CommandsPage() {
   const hasResults = filtered.length > 0;
   const isSearching = query.length > 0;
   const catKeys = ['ALL', ...categories.map(c => c.category)];
-  const selectedCatIndex = catKeys.indexOf(selectedCat);
-
   return (
     <main className={styles.page}>
       <header className={styles.header}>
@@ -256,13 +242,10 @@ export default function CommandsPage() {
                     </span>
                   </div>
                   <div className={styles.commandChips} role="group" aria-label={`Command ${cat.category}`}>
-                    {cat.commands.map((cmd, chipIdx) => (
+                    {cat.commands.map((cmd) => (
                       <span
-                        ref={(el) => { if (!chipRefs.current[cat.category]) chipRefs.current[cat.category] = []; chipRefs.current[cat.category][chipIdx] = el; }}
                         key={cmd}
                         className={styles.commandChip}
-                        tabIndex={0}
-                        onKeyDown={(e) => handleChipKeyDown(e, cat.category, chipIdx, cat.commands)}
                       >
                         .{cmd}
                       </span>

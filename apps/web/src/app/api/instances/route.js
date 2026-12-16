@@ -57,6 +57,23 @@ export async function POST(req) {
       const invalidGroup = validateGroupJid(groupJid);
       if (invalidGroup) return NextResponse.json({ error: invalidGroup }, { status: 400 });
 
+      const existingRental = await prisma.groupRental.findUnique({
+        where: { workerId_groupJid: { workerId: OWNER_WORKER_ID, groupJid } },
+        include: { subscription: { select: { userId: true, status: true, expiredAt: true } } }
+      });
+      const now = new Date();
+      if (
+        existingRental &&
+        existingRental.subscription.userId !== session.user.id &&
+        existingRental.expiredAt > now &&
+        existingRental.subscription.status === 'ACTIVE'
+      ) {
+        return NextResponse.json(
+          { error: 'Group JID sedang aktif disewa oleh pengguna lain.' },
+          { status: 409 }
+        );
+      }
+
       // Owner number comes from the server environment, never from the client.
       const ownerPhone = resolveOwnerPhone();
       if (!ownerPhone) {

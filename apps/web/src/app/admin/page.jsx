@@ -26,7 +26,7 @@ const tanggal = (value) => new Date(value).toLocaleDateString('id-ID');
 
 export default function AdminPage() {
   const router = useRouter();
-  const { data: session } = useSession();
+  const { data: session, status } = useSession();
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
@@ -36,6 +36,8 @@ export default function AdminPage() {
   const [type, setType] = useState('JADIBOT');
   const [durationDays, setDurationDays] = useState(30);
   const [priceIdr, setPriceIdr] = useState(25000);
+  const [dailyAiLimit, setDailyAiLimit] = useState(30);
+  const [dailyDlLimit, setDailyDlLimit] = useState(50);
 
   async function load() {
     setLoading(true);
@@ -56,8 +58,14 @@ export default function AdminPage() {
   }
 
   useEffect(() => {
-    load();
-  }, []);
+    if (status === 'unauthenticated') {
+      router.push('/login');
+      return;
+    }
+    if (status === 'authenticated') {
+      load();
+    }
+  }, [status]);
 
   async function confirmForceStop(instanceId) {
     try {
@@ -66,7 +74,8 @@ export default function AdminPage() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ action: 'FORCE_STOP', instanceId })
       });
-      if (!res.ok) throw new Error('Force stop gagal');
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(json.error || 'Force stop gagal');
       setConfirming(null);
       load();
     } catch (err) {
@@ -82,7 +91,8 @@ export default function AdminPage() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ action: 'EXTEND_SUB', subscriptionId, days })
       });
-      if (!res.ok) throw new Error('Perpanjang gagal');
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(json.error || 'Perpanjang gagal');
       setExtending(null);
       load();
     } catch (err) {
@@ -98,7 +108,8 @@ export default function AdminPage() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ action: 'TOGGLE', planId })
       });
-      if (!res.ok) throw new Error('Toggle paket gagal');
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(json.error || 'Toggle paket gagal');
       load();
     } catch (err) {
       setError(err.message || 'Toggle paket gagal');
@@ -111,10 +122,13 @@ export default function AdminPage() {
       const res = await fetch('/api/admin/plans', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ name, type, durationDays, priceIdr })
+        body: JSON.stringify({ name, type, durationDays, priceIdr, dailyAiLimit, dailyDlLimit })
       });
-      if (!res.ok) throw new Error('Buat paket gagal');
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(json.error || 'Buat paket gagal');
       setName('');
+      setDailyAiLimit(30);
+      setDailyDlLimit(50);
       load();
     } catch (err) {
       setError(err.message || 'Buat paket gagal');
@@ -186,8 +200,10 @@ export default function AdminPage() {
                 <RefreshCw className="mr-1 inline h-3.5 w-3.5" /> Coba lagi
               </BrutalButton>
             </div>
-          )}
+                    )}
 
+          {data && (
+            <>
           {/* 1 — RINGKASAN */}
           <section id="ringkasan" className={`${styles.section} ${styles.anchor} mb-8 p-5`}>
             <h2 className={styles.panelTitle}><Activity className="h-4 w-4" /> 01 / RINGKASAN</h2>
@@ -247,6 +263,14 @@ export default function AdminPage() {
               <div>
                 <label htmlFor="admin-harga">Harga (Rp)</label>
                 <input id="admin-harga" type="number" min={0} value={priceIdr} onChange={(e) => setPriceIdr(e.target.value)} className={styles.input} />
+              </div>
+              <div>
+                <label htmlFor="admin-ai-limit">Kuota AI/hari</label>
+                <input id="admin-ai-limit" type="number" min={0} value={dailyAiLimit} onChange={(e) => setDailyAiLimit(Number(e.target.value))} className={styles.input} />
+              </div>
+              <div>
+                <label htmlFor="admin-dl-limit">Kuota DL/hari</label>
+                <input id="admin-dl-limit" type="number" min={0} value={dailyDlLimit} onChange={(e) => setDailyDlLimit(Number(e.target.value))} className={styles.input} />
               </div>
               <div className="lg:col-span-1">
                 <BrutalButton type="submit"><Plus className="mr-1 inline h-3.5 w-3.5" /> Tambah Paket</BrutalButton>
@@ -382,6 +406,8 @@ export default function AdminPage() {
               </pre>
             </TerminalWindow>
           </section>
+            </>
+          )}
         </div>
       </div>
     </main>

@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '../../../../lib/prisma.js';
 import { verifyTripaySignature } from '../../../../../../../packages/shared/tripay.js';
-import { OWNER_WORKER_ID } from '../../../../lib/provisioning.js';
+import { OWNER_WORKER_ID, normalizeGroupJid } from '../../../../lib/provisioning.js';
 
 function decodeGatewayRef(raw) {
   if (!raw || !raw.startsWith('{')) return { reference: raw, groupJid: null };
@@ -9,7 +9,7 @@ function decodeGatewayRef(raw) {
     const decoded = JSON.parse(raw);
     return {
       reference: decoded?.reference || null,
-      groupJid: typeof decoded?.groupJid === 'string' ? decoded.groupJid : null
+      groupJid: typeof decoded?.groupJid === 'string' ? normalizeGroupJid(decoded.groupJid) : null
     };
   } catch (_err) {
     return { reference: raw, groupJid: null };
@@ -37,6 +37,9 @@ export async function POST(req) {
     }
 
     if (payload.status === 'PAID' && tx.status !== 'PAID') {
+      if (payload.total_amount !== undefined && Number(payload.total_amount) < tx.amountIdr) {
+        return NextResponse.json({ success: false, message: 'Amount mismatch' }, { status: 400 });
+      }
       const now = new Date();
       const durationMs = Math.min(tx.plan.durationDays, 180) * 24 * 60 * 60 * 1000;
       const expiredAt = new Date(now.getTime() + durationMs);
@@ -87,11 +90,24 @@ export async function POST(req) {
         }
 
         if (tx.plan.type === "SEWA_BOT" && groupJid?.endsWith("@g.us")) {
-          await db.groupRental.upsert({
+          const existingRental = await db.groupRental.findUnique({
             where: { workerId_groupJid: { workerId: OWNER_WORKER_ID, groupJid } },
-            update: { subscriptionId: subscription.id, expiredAt: effectiveExpiredAt },
-            create: { subscriptionId: subscription.id, workerId: OWNER_WORKER_ID, groupJid, expiredAt: effectiveExpiredAt }
+            include: { subscription: { select: { userId: true, status: true, expiredAt: true } } }
           });
+          if (
+            existingRental &&
+            existingRental.subscription.userId !== tx.userId &&
+            existingRental.expiredAt > now &&
+            existingRental.subscription.status === 'ACTIVE'
+          ) {
+            console.warn('[webhook/tripay] Group JID sedang aktif disewa oleh pengguna lain, lewati upsert rental.');
+          } else {
+            await db.groupRental.upsert({
+              where: { workerId_groupJid: { workerId: OWNER_WORKER_ID, groupJid } },
+              update: { subscriptionId: subscription.id, expiredAt: effectiveExpiredAt },
+              create: { subscriptionId: subscription.id, workerId: OWNER_WORKER_ID, groupJid, expiredAt: effectiveExpiredAt }
+            });
+          }
         }
 
         return { tx, subscription };

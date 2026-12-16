@@ -8,7 +8,7 @@ export function LoadingSkeleton({
   ...rest
 }) {
   const bars = Array.from({ length: Math.max(0, count) }, (_, i) => (
-    <div key={i} className={`h-[${height}px] w-full bg-[var(--muted)] animate-pulse`} />
+    <div key={i} className="w-full bg-[var(--muted)] animate-pulse" style={{ height: `${height}px` }} />
   ));
 
   return (

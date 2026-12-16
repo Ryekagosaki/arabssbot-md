@@ -25,7 +25,7 @@ const chapters = [
     no: '03',
     title: 'COMMAND',
     tag: 'MODULE AKTIF',
-    copy: '499 command terpasang: moderasi grup, downloader, games, dan AI. Cari command lewat explorer tanpa menghafal prefix.',
+    copy: '499+ command terpasang: moderasi grup, downloader, games, dan AI. Cari command lewat explorer tanpa menghafal prefix.',
     accent: '#f43f5e'
   },
   {
@@ -229,7 +229,7 @@ export default function DeepScrollStage() {
                       <span key={command}>.{command}</span>
                     ))}
                   </div>
-                  <span className={styles.planeFoot}>499 TOTAL</span>
+                  <span className={styles.planeFoot}>499+ TOTAL</span>
                 </>
               )}
               {index === 3 && (

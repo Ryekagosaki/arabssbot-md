@@ -16,8 +16,14 @@ export async function POST(_req, { params }) {
     return NextResponse.json({ error: access.error }, { status: access.status });
   }
 
-  const res = await orchFetch(`/instances/${access.instance.id}/stop`, { method: 'POST' });
-  if (!res.ok) {
+  let res;
+  try {
+    res = await orchFetch(`/instances/${access.instance.id}/stop`, { method: 'POST' });
+  } catch {
+    return NextResponse.json({ error: 'Orchestrator tidak tersedia' }, { status: 503 });
+  }
+
+  if (!res.ok && res.status !== 404) {
     const detail = await res.text().catch(() => '');
     return NextResponse.json(
       { error: detail || 'Gagal menghentikan instance di orchestrator.' },
@@ -29,6 +35,10 @@ export async function POST(_req, { params }) {
     where: { id: access.instance.id },
     data: { status: 'STOPPED' }
   });
+
+  if (res.status === 404) {
+    return NextResponse.json({ ok: true, alreadyStopped: true });
+  }
 
   return NextResponse.json({ ok: true });
 }

@@ -36,6 +36,8 @@ export async function POST(req) {
 
   const durationDays = Math.min(Math.max(Number(body.durationDays) || 30, 1), 180);
   const priceIdr = Math.max(Number(body.priceIdr) || 0, 0);
+  const dailyAiLimit = Math.max(Number(body.dailyAiLimit) || 30, 0);
+  const dailyDlLimit = Math.max(Number(body.dailyDlLimit) || 50, 0);
   const type = body.type === 'SEWA_BOT' ? 'SEWA_BOT' : 'JADIBOT';
   const name = String(body.name || 'Paket Custom').trim();
   const slug = String(body.slug || `${type.toLowerCase()}-${durationDays}d-${Date.now()}`)
@@ -44,7 +46,7 @@ export async function POST(req) {
 
   try {
     const plan = await prisma.plan.create({
-      data: { slug, name, type, durationDays, priceIdr, isActive: true }
+      data: { slug, name, type, durationDays, priceIdr, dailyAiLimit, dailyDlLimit, isActive: true }
     });
     return NextResponse.json({ ok: true, plan }, { status: 201 });
   } catch (err) {

@@ -3,6 +3,7 @@ WORKDIR /app
 
 COPY packages/db ./packages/db
 COPY packages/shared ./packages/shared
+COPY src/commands ./src/commands
 COPY apps/web ./apps/web
 
 WORKDIR /app/apps/web

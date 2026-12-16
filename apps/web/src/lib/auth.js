@@ -45,10 +45,16 @@ export const authOptions = {
     async signIn({ user, account }) {
       if (account?.provider === 'google' && user?.email) {
         const email = user.email.toLowerCase().trim();
+        const googleId = account.providerAccountId || null;
         let dbUser = await prisma.user.findUnique({ where: { email } });
         if (!dbUser) {
           dbUser = await prisma.user.create({
-            data: { email, name: user.name || email.split('@')[0], role: 'USER' }
+            data: { email, name: user.name || email.split('@')[0], role: 'USER', googleId }
+          });
+        } else if (!dbUser.googleId && googleId) {
+          await prisma.user.update({
+            where: { id: dbUser.id },
+            data: { googleId }
           });
         }
         await provisionFreeTrialIfEligible(dbUser.id);

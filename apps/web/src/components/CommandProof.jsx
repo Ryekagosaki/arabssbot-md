@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
+import Link from 'next/link';
 
 const fallback = {
   total: 499,
@@ -72,7 +73,7 @@ export default function CommandProof() {
           <strong>{data.total}</strong>
           <span>command terpasang</span>
         </p>
-        <span className="command-source">/api/commands</span>
+        <Link href="/commands" className="command-source text-electric hover:underline">Lihat semua {data.total} command →</Link>
         {apiError && (
           <span className="command-source-error">Data command tidak dapat dimuat — tampilan fallback.</span>
         )}
