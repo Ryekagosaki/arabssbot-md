@@ -4,18 +4,32 @@ import path from "node:path";
 import { spawn } from "node:child_process";
 
 const PORT = Number(process.env.ORCHESTRATOR_PORT || 4000);
-const SECRET = process.env.INTERNAL_API_SECRET || "dev-internal-secret";
+const SECRET = process.env.INTERNAL_API_SECRET || process.env.ORCHESTRATOR_SECRET || "dev-internal-secret";
 const MAX_SLOTS = Number(process.env.MAX_JADIBOT_SLOTS || 20);
 const ROOT_DIR = path.resolve("../..");
 
 const workers = new Map();
+
+function terminateChild(tenantId, child, reason) {
+  if (!child || child.exitCode !== null || child.signalCode !== null) return;
+  try {
+    child.kill("SIGTERM");
+  } catch (err) {
+    console.warn(`[orchestrator] gagal stop tenant ${tenantId} (${reason}):`, err.message);
+  }
+}
 
 function broadcast(tenantId, event, data) {
   const w = workers.get(tenantId);
   if (!w) return;
   const payload = `event: ${event}\ndata: ${JSON.stringify(data)}\n\n`;
   for (const res of w.listeners) {
-    try { res.write(payload); } catch {}
+    try {
+      res.write(payload);
+    } catch (err) {
+      console.warn(`[orchestrator] SSE write gagal untuk tenant ${tenantId}:`, err.message);
+      w.listeners.delete(res);
+    }
   }
 }
 
@@ -35,7 +49,7 @@ setInterval(() => {
     if (w.expiredAtMs > 0 && now > w.expiredAtMs) {
       w.status = "EXPIRED";
       broadcast(tid, "status", { status: "EXPIRED" });
-      try { w.child?.kill("SIGTERM"); } catch {}
+      terminateChild(tid, w.child, "expired");
       workers.delete(tid);
     }
   }
@@ -97,7 +111,7 @@ const server = http.createServer(async (req, res) => {
     }
 
     if (workers.has(tenantId)) {
-      try { workers.get(tenantId).child?.kill("SIGTERM"); } catch {}
+      terminateChild(tenantId, workers.get(tenantId).child, "restart");
     }
 
     const authDir = path.join(ROOT_DIR, "data", "tenants", tenantId, "auth");
@@ -158,7 +172,7 @@ const server = http.createServer(async (req, res) => {
     const tid = stopMatch[1];
     const w = workers.get(tid);
     if (w) {
-      try { w.child?.kill("SIGTERM"); } catch {}
+      terminateChild(tid, w.child, "stop");
       workers.delete(tid);
     }
     res.writeHead(200, { "Content-Type": "application/json" });

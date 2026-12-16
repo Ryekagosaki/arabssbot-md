@@ -1,0 +1,10 @@
+FROM node:20-alpine
+WORKDIR /app
+
+COPY packages/db ./packages/db
+COPY apps/web/package.json ./apps/web/
+
+WORKDIR /app/apps/web
+RUN npm install --legacy-peer-deps --no-audit --no-fund
+
+CMD ["npx", "prisma", "migrate", "deploy", "--schema=../../packages/db/prisma/schema.prisma"]

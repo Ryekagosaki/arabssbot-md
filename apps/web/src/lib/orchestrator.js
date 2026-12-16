@@ -6,7 +6,9 @@ export async function orchFetch(path, options = {}) {
     ...options,
     headers: {
       'Content-Type': 'application/json',
+      // Orchestrator accepts both names; compose exposes ORCHESTRATOR_SECRET.
       'x-orchestrator-secret': ORCH_SECRET,
+      'x-internal-secret': ORCH_SECRET,
       ...(options.headers || {})
     },
     cache: 'no-store'
@@ -17,7 +19,7 @@ export async function orchFetch(path, options = {}) {
 export async function getSlotsStatus() {
   try {
     const res = await orchFetch('/slots');
-    if (!res.ok) return { active: 0, max: 20, available: 20 };
+    if (!res.ok) return { active: 0, max: 20, available: 20, offline: true };
     return await res.json();
   } catch {
     return { active: 0, max: 20, available: 20, offline: true };
