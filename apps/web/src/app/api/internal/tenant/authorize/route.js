@@ -29,9 +29,12 @@ const DL_COMMANDS = new Set([
   "tiktok","tt","aio"
 ]);
 
+const VALID_CATEGORIES = new Set(['ai', 'dl', 'general']);
+
 function commandCategory(cmd) {
-  if (AI_COMMANDS.has(cmd)) return 'ai';
-  if (DL_COMMANDS.has(cmd)) return 'dl';
+  const clean = String(cmd || '').trim().toLowerCase().replace(/^\./, '');
+  if (AI_COMMANDS.has(clean)) return 'ai';
+  if (DL_COMMANDS.has(clean)) return 'dl';
   return 'general';
 }
 
@@ -48,9 +51,10 @@ export async function POST(req) {
   let body;
   try { body = await req.json(); } catch { return NextResponse.json({ error: 'Body JSON tidak valid' }, { status: 400 }); }
 
-  const { tenantId, groupJid, commandCategory } = body;
+  const { tenantId, groupJid, command, commandCategory: explicitCategory } = body;
   if (!tenantId) return NextResponse.json({ error: 'tenantId wajib diisi' }, { status: 400 });
-  const category = commandCategory || 'general';
+  const rawCategory = VALID_CATEGORIES.has(explicitCategory) ? explicitCategory : null;
+  const category = rawCategory || (command ? commandCategory(command) : 'general');
 
   let subscriptionId;
   let plan;

@@ -1,17 +1,22 @@
 const ORCH_URL = process.env.ORCHESTRATOR_URL || 'http://127.0.0.1:4001';
-const ORCH_SECRET = process.env.ORCHESTRATOR_SECRET;
-if (!ORCH_SECRET) {
-  throw new Error('ORCHESTRATOR_SECRET wajib di-set di environment. Tidak ada fallback default untuk keamanan.');
+
+function getOrchSecret() {
+  const secret = process.env.ORCHESTRATOR_SECRET;
+  if (!secret) {
+    throw new Error('ORCHESTRATOR_SECRET wajib di-set di environment. Tidak ada fallback default untuk keamanan.');
+  }
+  return secret;
 }
 
 export async function orchFetch(path, options = {}) {
+  const secret = getOrchSecret();
   const res = await fetch(`${ORCH_URL}${path}`, {
     ...options,
     headers: {
       'Content-Type': 'application/json',
       // Orchestrator accepts both names; compose exposes ORCHESTRATOR_SECRET.
-      'x-orchestrator-secret': ORCH_SECRET,
-      'x-internal-secret': ORCH_SECRET,
+      'x-orchestrator-secret': secret,
+      'x-internal-secret': secret,
       ...(options.headers || {})
     },
     cache: 'no-store'

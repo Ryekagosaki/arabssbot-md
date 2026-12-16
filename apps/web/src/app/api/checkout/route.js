@@ -3,6 +3,11 @@ import { getServerSession } from 'next-auth';
 import { authOptions } from '../../../lib/auth.js';
 import { prisma } from '../../../lib/prisma.js';
 import { createTripayTransaction } from '../../../../../../packages/shared/tripay.js';
+import {
+  OWNER_WORKER_ID,
+  normalizeGroupJid,
+  validateGroupJid
+} from '../../../lib/provisioning.js';
 
 export async function POST(req) {
   const session = await getServerSession(authOptions);
@@ -16,11 +21,30 @@ export async function POST(req) {
     if (!plan || !plan.isActive || plan.priceIdr <= 0) {
       return NextResponse.json({ error: 'Paket tidak valid untuk checkout.' }, { status: 400 });
     }
-    if (plan.type === 'SEWA_BOT' && !String(groupJid || '').endsWith('@g.us')) {
-      return NextResponse.json(
-        { error: 'Group JID wajib berakhiran @g.us untuk paket Sewa Bot.' },
-        { status: 400 }
-      );
+
+    let normalizedGroupJid = null;
+    if (plan.type === 'SEWA_BOT') {
+      normalizedGroupJid = normalizeGroupJid(groupJid);
+      const invalidGroup = validateGroupJid(normalizedGroupJid);
+      if (invalidGroup) {
+        return NextResponse.json({ error: invalidGroup }, { status: 400 });
+      }
+      const existingRental = await prisma.groupRental.findUnique({
+        where: { workerId_groupJid: { workerId: OWNER_WORKER_ID, groupJid: normalizedGroupJid } },
+        include: { subscription: { select: { userId: true, status: true, expiredAt: true } } }
+      });
+      const now = new Date();
+      if (
+        existingRental &&
+        existingRental.subscription.userId !== session.user.id &&
+        existingRental.expiredAt > now &&
+        existingRental.subscription.status === 'ACTIVE'
+      ) {
+        return NextResponse.json(
+          { error: 'Group JID sedang aktif disewa oleh pengguna lain.' },
+          { status: 409 }
+        );
+      }
     }
 
     const orderId = `ARB-${Date.now()}-${Math.random().toString(36).slice(2, 6).toUpperCase()}`;
@@ -37,7 +61,9 @@ export async function POST(req) {
     const reference = tripayRes?.data?.reference || null;
     // Transaction has no metadata column; carry the SEWA_BOT group JID in gatewayRef
     // so the webhook can create the rental after payment.
-    const gatewayRef = groupJid ? JSON.stringify({ reference, groupJid }) : reference;
+    const gatewayRef = normalizedGroupJid
+      ? JSON.stringify({ reference, groupJid: normalizedGroupJid })
+      : reference;
 
     const tx = await prisma.transaction.create({
       data: {

@@ -50,10 +50,10 @@ test('categorizeCommand: command AI -> ai', () => {
   assert.equal(categorizeCommand('kuisai'), 'ai');
 });
 
-test('categorizeCommand: command downloader/general -> general', () => {
-  assert.equal(categorizeCommand('ttmp4'), 'general');
-  assert.equal(categorizeCommand('ytmp3'), 'general');
-  assert.equal(categorizeCommand('igfoto'), 'general');
+test('categorizeCommand: command downloader -> dl, lain-lain -> general', () => {
+  assert.equal(categorizeCommand('ttmp4'), 'dl');
+  assert.equal(categorizeCommand('ytmp3'), 'dl');
+  assert.equal(categorizeCommand('igfoto'), 'dl');
   assert.equal(categorizeCommand('ping'), 'general');
   assert.equal(categorizeCommand('menu'), 'general');
 });

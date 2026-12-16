@@ -4,7 +4,8 @@ import bcrypt from 'bcryptjs';
 import { prisma } from './prisma.js';
 import { provisionFreeTrialIfEligible } from './trial.js';
 
-if (!process.env.NEXTAUTH_SECRET) {
+const isBuildPhase = process.env.NEXT_PHASE === 'phase-production-build';
+if (!process.env.NEXTAUTH_SECRET && !isBuildPhase) {
   throw new Error(
     'NEXTAUTH_SECRET wajib di-set di environment. Tidak ada fallback default untuk keamanan.'
   );

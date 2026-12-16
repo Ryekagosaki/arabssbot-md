@@ -75,6 +75,18 @@ export async function POST(req) {
     const expiredAt = new Date(now.getTime() + durationMs);
 
     const result = await prisma.$transaction(async (db) => {
+      const existingTrial = await db.subscription.findFirst({
+        where: { userId: session.user.id, plan: { priceIdr: 0 } },
+        select: { id: true },
+      });
+      if (existingTrial) return { conflict: true };
+
+      const claim = await db.user.updateMany({
+        where: { id: session.user.id, hasUsedTrial: false },
+        data: { hasUsedTrial: true },
+      });
+      if (claim.count !== 1) return { conflict: true };
+
       const subscription = await db.subscription.create({
         data: {
           userId: session.user.id,
@@ -115,6 +127,13 @@ export async function POST(req) {
       });
       return { subscription, rental: false, instanceId: instance.id };
     });
+
+    if (result.conflict) {
+      return NextResponse.json(
+        { error: 'Anda sudah pernah mengaktifkan paket gratis/trial. 1x per user.' },
+        { status: 409 }
+      );
+    }
 
     return NextResponse.json({
       ok: true,

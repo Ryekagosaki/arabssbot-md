@@ -1,6 +1,7 @@
 import { getServerSession } from 'next-auth';
 import { authOptions } from '../../../../../lib/auth.js';
 import { findOwnedInstance } from '../../../../../lib/instance-access.js';
+import { orchFetch } from '../../../../../lib/orchestrator.js';
 
 export const dynamic = 'force-dynamic';
 
@@ -15,15 +16,15 @@ export async function GET(_req, { params }) {
     return new Response(access.error, { status: access.status });
   }
 
-  const orchUrl = process.env.ORCHESTRATOR_URL || "http://127.0.0.1:4000";
-  const secret = process.env.INTERNAL_API_SECRET || process.env.ORCHESTRATOR_SECRET || "";
-  const upstream = await fetch(`${orchUrl}/instances/${access.instance.id}/stream`, {
-    headers: {
-      "x-orchestrator-secret": secret,
-      "x-internal-secret": secret
-    },
-    cache: 'no-store'
-  });
+  let upstream;
+  try {
+    upstream = await orchFetch(`/instances/${access.instance.id}/stream`, {
+      headers: { Accept: 'text/event-stream' }
+    });
+  } catch {
+    return new Response('Orchestrator stream tidak tersedia', { status: 502 });
+  }
+
   if (!upstream.ok || !upstream.body) {
     return new Response('Orchestrator stream tidak tersedia', { status: 502 });
   }
