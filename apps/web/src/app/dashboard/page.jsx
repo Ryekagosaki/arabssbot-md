@@ -349,21 +349,52 @@ export default function DashboardPage() {
     (s) => s.plan?.type === 'JADIBOT' && isActive(s)
   );
   const activeSubForQuota = jadiSub || sewaSub;
+
+  const usageBySubscription = Array.isArray(data.usageToday?.bySubscription)
+    ? data.usageToday.bySubscription
+    : [];
+
+  const todayBySub =
+    usageBySubscription.find(
+      (u) => u.subscriptionId === activeSubForQuota?.id
+    ) || usageBySubscription[0] || null;
+
+  const toSafeNumber = (value) => {
+    const number = Number(value ?? 0);
+    return Number.isFinite(number) ? Math.max(0, number) : 0;
+  };
+
+  const aiUsed = toSafeNumber(todayBySub?.aiUsed);
+  const dlUsed = toSafeNumber(todayBySub?.dlUsed);
+
+  const dailyAiLimit = toSafeNumber(
+    todayBySub?.dailyAiLimit ??
+    activeSubForQuota?.plan?.dailyAiLimit
+  );
+
+  const dailyDlLimit = toSafeNumber(
+    todayBySub?.dailyDlLimit ??
+    activeSubForQuota?.plan?.dailyDlLimit
+  );
+
   const quotaMax = dailyAiLimit + dailyDlLimit;
-  const usage = data.usageToday?.total ?? 0;
+  const usage = toSafeNumber(data.usageToday?.total);
   const meteredUsage = aiUsed + dlUsed;
-  const quotaPct = quotaMax > 0 ? Math.min(100, Math.round((meteredUsage / quotaMax) * 100)) : 0;
-  const todayBySub = (data.usageToday?.bySubscription || []).find((u) =>
-    u.subscriptionId === activeSubForQuota?.id
-  ) || (data.usageToday?.bySubscription || [])[0];
-  const aiUsed = todayBySub?.aiUsed ?? 0;
-  const dlUsed = todayBySub?.dlUsed ?? 0;
-  const dailyAiLimit = todayBySub?.dailyAiLimit ?? (activeSubForQuota?.plan?.dailyAiLimit ?? 0);
-  const dailyDlLimit = todayBySub?.dailyDlLimit ?? (activeSubForQuota?.plan?.dailyDlLimit ?? 0);
-  const aiPct = dailyAiLimit > 0 ? Math.min(100, Math.round((aiUsed / dailyAiLimit) * 100)) : 0;
-  const dlPct = dailyDlLimit > 0 ? Math.min(100, Math.round((dlUsed / dailyDlLimit) * 100)) : 0;
-  const rentals = data.rentals || [];
-  const instances = data.instances || [];
+
+  const aiPct = dailyAiLimit > 0
+    ? Math.min(100, Math.round((aiUsed / dailyAiLimit) * 100))
+    : 0;
+
+  const dlPct = dailyDlLimit > 0
+    ? Math.min(100, Math.round((dlUsed / dailyDlLimit) * 100))
+    : 0;
+
+  const quotaPct = quotaMax > 0
+    ? Math.min(100, Math.round((meteredUsage / quotaMax) * 100))
+    : 0;
+
+  const rentals = Array.isArray(data.rentals) ? data.rentals : [];
+  const instances = Array.isArray(data.instances) ? data.instances : [];
 
   return (
     <main data-console="user" className="mx-auto max-w-6xl px-5 py-8">
