@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { getServerSession } from 'next-auth';
 import { authOptions } from '../../../../../lib/auth.js';
 import { prisma } from '../../../../../lib/prisma.js';
+import { findOwnedInstance } from '../../../../../lib/instance-access.js';
 import { orchFetch } from '../../../../../lib/orchestrator.js';
 
 export async function POST(_req, { params }) {
@@ -10,19 +11,24 @@ export async function POST(_req, { params }) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
 
-  const instance = await prisma.botInstance.findUnique({ where: { id: params.id } });
-  if (!instance) {
-    return NextResponse.json({ error: 'Instance tidak ditemukan' }, { status: 404 });
-  }
-  if (instance.userId !== session.user.id && session.user.role !== 'ADMIN') {
-    return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
+  const access = await findOwnedInstance(params.id, session.user.id, session.user.role);
+  if (access.error) {
+    return NextResponse.json({ error: access.error }, { status: access.status });
   }
 
-  const res = await orchFetch(`/instances/${instance.id}/stop`, { method: 'POST' });
+  const res = await orchFetch(`/instances/${access.instance.id}/stop`, { method: 'POST' });
+  if (!res.ok) {
+    const detail = await res.text().catch(() => '');
+    return NextResponse.json(
+      { error: detail || 'Gagal menghentikan instance di orchestrator.' },
+      { status: 502 }
+    );
+  }
+
   await prisma.botInstance.update({
-    where: { id: instance.id },
+    where: { id: access.instance.id },
     data: { status: 'STOPPED' }
   });
 
-  return NextResponse.json({ ok: res.ok });
+  return NextResponse.json({ ok: true });
 }

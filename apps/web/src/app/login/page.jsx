@@ -1,18 +1,32 @@
 'use client';
-import { useState } from 'react';
-import { signIn } from 'next-auth/react';
+
+import { useState, useEffect } from 'react';
+import { signIn, getProviders } from 'next-auth/react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { Bot, Sparkles } from 'lucide-react';
+import {
+  GlassPanel,
+  BrutalButton,
+  StatusBadge
+} from '../../components/ui';
 
 export default function LoginPage() {
   const router = useRouter();
+  const [hasGoogle, setHasGoogle] = useState(false);
   const [mode, setMode] = useState('login');
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+
+  useEffect(() => {
+    (async () => {
+      const providers = await getProviders();
+      setHasGoogle(Boolean(providers?.google));
+    })();
+  }, []);
 
   async function handleSubmit(e) {
     e.preventDefault();
@@ -51,7 +65,7 @@ export default function LoginPage() {
         <Bot className="h-7 w-7 text-neon" /> ARABSBOT <span className="text-electric">MD</span>
       </Link>
 
-      <div className="glass-brutal rounded-2xl p-7">
+      <GlassPanel className="p-7">
         <div className="mb-5 flex rounded-xl border-2 border-white/15 bg-void p-1">
           <button
             type="button"
@@ -80,7 +94,7 @@ export default function LoginPage() {
         )}
 
         {error && (
-          <div className="mb-4 rounded-xl border-2 border-hot bg-hot/15 px-3 py-2 text-xs font-bold text-hot">
+          <div role="alert" className="mb-4 rounded-xl border-2 border-hot bg-hot/15 px-3 py-2 text-xs font-bold text-hot">
             {error}
           </div>
         )}
@@ -88,8 +102,11 @@ export default function LoginPage() {
         <form onSubmit={handleSubmit} className="space-y-4">
           {mode === 'register' && (
             <div>
-              <label className="mb-1 block text-xs font-bold uppercase text-zinc-400">Nama</label>
+              <label htmlFor="register-name" className="mb-1 block text-xs font-bold uppercase text-zinc-400">
+                Nama
+              </label>
               <input
+                id="register-name"
                 type="text"
                 required
                 value={name}
@@ -101,8 +118,11 @@ export default function LoginPage() {
           )}
 
           <div>
-            <label className="mb-1 block text-xs font-bold uppercase text-zinc-400">Email</label>
+            <label htmlFor={`${mode}-email`} className="mb-1 block text-xs font-bold uppercase text-zinc-400">
+              Email
+            </label>
             <input
+              id={`${mode}-email`}
               type="email"
               required
               value={email}
@@ -113,39 +133,48 @@ export default function LoginPage() {
           </div>
 
           <div>
-            <label className="mb-1 block text-xs font-bold uppercase text-zinc-400">Password</label>
+            <label htmlFor={`${mode}-password`} className="mb-1 block text-xs font-bold uppercase text-zinc-400">
+              Password
+            </label>
             <input
+              id={`${mode}-password`}
               type="password"
               required
               minLength={6}
+              aria-describedby={`${mode}-password-hint`}
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               placeholder="Minimal 6 karakter"
               className="w-full rounded-xl border-2 border-white/20 bg-void px-3.5 py-2.5 text-sm text-white focus:border-neon focus:outline-none"
             />
+            <span id={`${mode}-password-hint`} className="sr-only">
+              Minimal 6 karakter
+            </span>
           </div>
 
-          <button
+          <BrutalButton
             type="submit"
             disabled={loading}
             className="w-full rounded-xl border-2 border-white bg-neon py-3 text-sm font-black text-void shadow-brutal-white transition hover:-translate-y-0.5 disabled:opacity-50"
           >
             {loading ? 'Memproses...' : mode === 'login' ? 'Masuk ke Dashboard' : 'Buat Akun & Klaim Trial'}
-          </button>
+          </BrutalButton>
         </form>
 
         <div className="my-5 flex items-center gap-3 text-xs font-bold text-zinc-500">
           <div className="h-px flex-1 bg-white/15" /> ATAU <div className="h-px flex-1 bg-white/15" />
         </div>
 
-        <button
-          type="button"
-          onClick={() => signIn('google', { callbackUrl: '/dashboard' })}
-          className="w-full rounded-xl border-2 border-white/25 bg-surface py-2.5 text-sm font-bold text-white transition hover:border-electric hover:text-electric"
-        >
-          Lanjutkan dengan Google OAuth
-        </button>
-      </div>
+        {hasGoogle && (
+          <button
+            type="button"
+            onClick={() => signIn('google', { callbackUrl: '/dashboard' })}
+            className="w-full rounded-xl border-2 border-white/25 bg-surface py-2.5 text-sm font-bold text-white transition hover:border-electric hover:text-electric"
+          >
+            Lanjutkan dengan Google OAuth
+          </button>
+        )}
+      </GlassPanel>
     </main>
   );
 }

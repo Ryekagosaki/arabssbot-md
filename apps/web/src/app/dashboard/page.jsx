@@ -39,16 +39,29 @@ export default function DashboardPage() {
   const [groupJids, setGroupJids] = useState({});
   const [checkoutBusy, setCheckoutBusy] = useState(null);
   const [stopBusy, setStopBusy] = useState(null);
+  const [trialBusy, setTrialBusy] = useState(null);
+  const [editingRentalId, setEditingRentalId] = useState(null);
+  const [newGroupJid, setNewGroupJid] = useState('');
+  const [editingInstanceId, setEditingInstanceId] = useState(null);
+  const [newBotName, setNewBotName] = useState('');
+  const [newPrefix, setNewPrefix] = useState('');
+  const [configBusy, setConfigBusy] = useState(null);
   const streamRef = useRef(null);
 
   async function loadDashboard() {
-    const res = await fetch('/api/dashboard');
-    if (res.status === 401) {
-      router.push('/login');
-      return;
+    try {
+      const res = await fetch("/api/dashboard");
+      if (res.status === 401) {
+        router.push("/login");
+        return;
+      }
+      const json = await res.json();
+      if (!res.ok) throw new Error(json.error || "Gagal memuat dashboard");
+      setData(json);
+    } catch (err) {
+      setMsg(err?.message || "Gagal memuat dashboard");
+      setData((prev) => prev || { subscriptions: [], plans: [], rentals: [], instances: [], transactions: [], slots: { active: 0, max: 20 }, usageToday: { total: 0, bySubscription: [] } });
     }
-    const json = await res.json();
-    setData(json);
   }
 
   useEffect(() => {
@@ -155,6 +168,76 @@ export default function DashboardPage() {
     }
   }
 
+  async function activateTrial(planId, gid) {
+    setTrialBusy(planId);
+    setMsg('');
+    try {
+      const res = await fetch('/api/trial', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ planId, groupJid: gid }),
+      });
+      const json = await res.json();
+      if (!res.ok) throw new Error(json.error || 'Aktivasi trial gagal');
+      setMsg(json.mode === 'SEWA_BOT'
+        ? `Trial Sewa Bot aktif untuk grup ${json.groupJid}.`
+        : 'Trial Jadibot aktif. Mulai pairing untuk nomor Anda.');
+      await loadDashboard();
+    } catch (err) {
+      setMsg(err.message || 'Aktivasi trial gagal');
+    } finally {
+      setTrialBusy(null);
+    }
+  }
+
+  async function updateRental(rentalId) {
+    const gid = newGroupJid.trim().toLowerCase();
+    const invalid = validateGroupJid(gid);
+    if (invalid) {
+      setMsg(invalid);
+      return;
+    }
+    setConfigBusy(rentalId);
+    try {
+      const res = await fetch(`/api/rentals/${rentalId}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ groupJid: gid }),
+      });
+      if (!res.ok) throw new Error('Gagal mengupdate Group JID');
+      setEditingRentalId(null);
+      setNewGroupJid('');
+      await loadDashboard();
+    } catch (err) {
+      setMsg(err.message || 'Gagal mengupdate Group JID');
+    } finally {
+      setConfigBusy(null);
+    }
+  }
+
+  async function updateInstanceConfig(instanceId) {
+    const botName = newBotName.trim() || undefined;
+    const prefix = newPrefix.trim() || undefined;
+    setConfigBusy(instanceId);
+    try {
+      const res = await fetch(`/api/instances/${instanceId}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ botName, prefix, restart: true }),
+      });
+      if (!res.ok) throw new Error('Gagal mengupdate config bot');
+      setEditingInstanceId(null);
+      setNewBotName('');
+      setNewPrefix('');
+      setMsg('Config bot diperbarui. Worker akan restart dengan konfigurasi baru.');
+      await loadDashboard();
+    } catch (err) {
+      setMsg(err.message || 'Gagal mengupdate config bot');
+    } finally {
+      setConfigBusy(null);
+    }
+  }
+
   async function checkoutPlan(plan) {
     setMsg('');
     const gid = (groupJids[plan.id] || '').trim();
@@ -205,9 +288,19 @@ export default function DashboardPage() {
   const jadiSub = data.subscriptions?.find(
     (s) => s.plan?.type === 'JADIBOT' && isActive(s)
   );
-  const quotaMax = (jadiSub?.plan?.dailyAiLimit || 0) + (jadiSub?.plan?.dailyDlLimit || 0) || 1000;
-  const usage = data.usageToday || 0;
+  const activeSubForQuota = jadiSub || sewaSub;
+  const quotaMax = (activeSubForQuota?.plan?.dailyAiLimit || 0) + (activeSubForQuota?.plan?.dailyDlLimit || 0) || 1000;
+  const usage = data.usageToday?.total ?? 0;
   const quotaPct = Math.min(100, Math.round((usage / quotaMax) * 100));
+  const todayBySub = (data.usageToday?.bySubscription || []).find((u) =>
+    u.subscriptionId === activeSubForQuota?.id
+  ) || (data.usageToday?.bySubscription || [])[0];
+  const aiUsed = todayBySub?.aiUsed ?? 0;
+  const dlUsed = todayBySub?.dlUsed ?? 0;
+  const dailyAiLimit = todayBySub?.dailyAiLimit ?? (activeSubForQuota?.plan?.dailyAiLimit ?? 0);
+  const dailyDlLimit = todayBySub?.dailyDlLimit ?? (activeSubForQuota?.plan?.dailyDlLimit ?? 0);
+  const aiPct = dailyAiLimit > 0 ? Math.min(100, Math.round((aiUsed / dailyAiLimit) * 100)) : 0;
+  const dlPct = dailyDlLimit > 0 ? Math.min(100, Math.round((dlUsed / dailyDlLimit) * 100)) : 0;
   const rentals = data.rentals || [];
   const instances = data.instances || [];
 
@@ -257,7 +350,7 @@ export default function DashboardPage() {
         </div>
       )}
 
-      {/* AREA 4 — Usage hari ini (ringkas, di atas agar terlihat) */}
+      {/* AREA 4 — Usage hari ini (AI vs Download, di atas agar terlihat) */}
       <section className="mb-8" aria-labelledby="usage-title">
         <GlassPanel className="p-5">
           <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
@@ -266,18 +359,43 @@ export default function DashboardPage() {
             </h2>
             <span className="font-mono text-sm font-black text-neon">{usage} / {quotaMax} ({quotaPct}%)</span>
           </div>
-          <div className="h-4 w-full border-2 border-white/20 bg-void">
-            <div
-              className="h-full bg-neon transition-[width] duration-300 motion-reduce:transition-none"
-              style={{ width: `${quotaPct}%` }}
-              role="progressbar"
-              aria-valuenow={usage}
-              aria-valuemin={0}
-              aria-valuemax={quotaMax}
-              aria-label="Kuota harian terpakai"
-            />
+          <div className="space-y-3">
+            <div>
+              <div className="flex justify-between text-xs text-zinc-400 mb-1">
+                <span>AI Used</span>
+                <span className="font-mono">{aiUsed} / {dailyAiLimit}</span>
+              </div>
+              <div className="h-3 w-full border-2 border-white/20 bg-void">
+                <div
+                  className="h-full bg-electric transition-[width] duration-300 motion-reduce:transition-none"
+                  style={{ width: `${aiPct}%` }}
+                  role="progressbar"
+                  aria-valuenow={aiUsed}
+                  aria-valuemin={0}
+                  aria-valuemax={dailyAiLimit}
+                  aria-label="Kuota AI harian terpakai"
+                />
+              </div>
+            </div>
+            <div>
+              <div className="flex justify-between text-xs text-zinc-400 mb-1">
+                <span>Download Used</span>
+                <span className="font-mono">{dlUsed} / {dailyDlLimit}</span>
+              </div>
+              <div className="h-3 w-full border-2 border-white/20 bg-void">
+                <div
+                  className="h-full bg-neon transition-[width] duration-300 motion-reduce:transition-none"
+                  style={{ width: `${dlPct}%` }}
+                  role="progressbar"
+                  aria-valuenow={dlUsed}
+                  aria-valuemin={0}
+                  aria-valuemax={dailyDlLimit}
+                  aria-label="Kuota download harian terpakai"
+                />
+              </div>
+            </div>
           </div>
-          <p className="mt-2 text-xs text-zinc-400">Dihitung dari perintah AI dan download yang dipakai semua bot kamu hari ini.</p>
+          <p className="mt-2 text-xs text-zinc-400">Dihitung dari perintah AI dan download yang dipakai semua bot kamu hari ini. Kuota direset tiap hari (zona WIB).</p>
         </GlassPanel>
       </section>
 
@@ -329,14 +447,50 @@ export default function DashboardPage() {
                   </div>
                   <div className="flex items-center gap-2">
                     <StatusBadge tone="neon">TERSEWA</StatusBadge>
-                    <BrutalButton
-                      onClick={() => startSewa(r.groupJid)}
-                      disabled={sewaBusy}
-                      variant="ghost"
-                      className="text-xs px-3"
-                    >
-                      Pastikan Aktif
-                    </BrutalButton>
+                    {editingRentalId === r.id ? (
+                      <>
+                        <input
+                          type="text"
+                          value={newGroupJid}
+                          onChange={(e) => setNewGroupJid(e.target.value)}
+                          placeholder="12036...@g.us"
+                          className="rounded-xl border-2 border-white/20 bg-void px-3 py-1.5 text-xs text-white focus:border-electric focus:outline-none w-40"
+                        />
+                        <BrutalButton
+                          onClick={() => updateRental(r.id)}
+                          disabled={configBusy === r.id}
+                          variant="ghost"
+                          className="text-xs px-3"
+                        >
+                          {configBusy === r.id ? 'Menyimpan...' : 'Simpan'}
+                        </BrutalButton>
+                        <BrutalButton
+                          onClick={() => { setEditingRentalId(null); setNewGroupJid(''); }}
+                          variant="ghost"
+                          className="text-xs px-3 opacity-50"
+                        >
+                          Batal
+                        </BrutalButton>
+                      </>
+                    ) : (
+                      <>
+                        <BrutalButton
+                          onClick={() => startSewa(r.groupJid)}
+                          disabled={sewaBusy}
+                          variant="ghost"
+                          className="text-xs px-3"
+                        >
+                          Pastikan Aktif
+                        </BrutalButton>
+                        <BrutalButton
+                          onClick={() => { setEditingRentalId(r.id); setNewGroupJid(r.groupJid); }}
+                          variant="ghost"
+                          className="text-xs px-3"
+                        >
+                          Ubah JID
+                        </BrutalButton>
+                      </>
+                    )}
                   </div>
                 </div>
               )) : (
@@ -438,18 +592,69 @@ export default function DashboardPage() {
 
             <div className="mt-4 space-y-2">
               {instances.length ? instances.map((inst) => (
-                <div key={inst.id} className="flex items-center justify-between gap-2 rounded-xl border border-white/15 bg-void/80 p-3">
+                <div key={inst.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-white/15 bg-void/80 p-3">
                   <div>
                     <div className="font-bold text-white">{inst.subscription?.plan?.name || 'Bot Instance'}</div>
                     <div className="font-mono text-xs text-zinc-400">{inst.phoneNumber} • {inst.status}</div>
                   </div>
-                  <button
-                    onClick={() => stopInstance(inst.id)}
-                    disabled={stopBusy === inst.id}
-                    className="rounded-lg border border-hot/50 bg-hot/15 px-3 py-1.5 text-xs font-bold text-hot hover:bg-hot hover:text-white disabled:cursor-not-allowed disabled:opacity-50"
-                  >
-                    <Square className="mr-1 inline h-3 w-3" /> {stopBusy === inst.id ? 'Stopping...' : 'Stop'}
-                  </button>
+                  <div className="flex flex-wrap items-center gap-2">
+                    {editingInstanceId === inst.id ? (
+                      <>
+                        <input
+                          type="text"
+                          value={newBotName}
+                          onChange={(e) => setNewBotName(e.target.value)}
+                          placeholder="Nama Bot"
+                          className="rounded-xl border-2 border-white/20 bg-void px-3 py-1.5 text-xs text-white focus:border-electric focus:outline-none w-32"
+                        />
+                        <input
+                          type="text"
+                          value={newPrefix}
+                          onChange={(e) => setNewPrefix(e.target.value)}
+                          maxLength={3}
+                          placeholder="."
+                          className="rounded-xl border-2 border-white/20 bg-void px-3 py-1.5 text-xs text-white focus:border-electric focus:outline-none w-16"
+                        />
+                        <BrutalButton
+                          onClick={() => updateInstanceConfig(inst.id)}
+                          disabled={configBusy === inst.id}
+                          variant="ghost"
+                          className="text-xs px-3"
+                        >
+                          {configBusy === inst.id ? 'Menyimpan...' : 'Simpan'}
+                        </BrutalButton>
+                        <BrutalButton
+                          onClick={() => { setEditingInstanceId(null); setNewBotName(''); setNewPrefix(''); }}
+                          variant="ghost"
+                          className="text-xs px-3 opacity-50"
+                        >
+                          Batal
+                        </BrutalButton>
+                      </>
+                    ) : (
+                      <>
+                        <button
+                          onClick={() => stopInstance(inst.id)}
+                          disabled={stopBusy === inst.id}
+                          className="rounded-lg border border-hot/50 bg-hot/15 px-3 py-1.5 text-xs font-bold text-hot hover:bg-hot hover:text-white disabled:cursor-not-allowed disabled:opacity-50"
+                        >
+                          <Square className="mr-1 inline h-3 w-3" /> {stopBusy === inst.id ? 'Stopping...' : 'Stop'}
+                        </button>
+                        <BrutalButton
+                          onClick={() => {
+                            setEditingInstanceId(inst.id);
+                            setNewBotName('');
+                            setNewPrefix('.');
+                          }}
+                          variant="ghost"
+                          className="text-xs px-3"
+                        >
+                          Ubah Config
+                        </BrutalButton>
+                        <p className="text-xs text-zinc-500">Ubah nama/prefix lalu restart bot.</p>
+                      </>
+                    )}
+                  </div>
                 </div>
               )) : (
                 <p className="text-sm text-zinc-400">Belum ada instance Jadibot.</p>
@@ -467,6 +672,60 @@ export default function DashboardPage() {
           </h2>
           <p className="mb-4 text-xs text-zinc-400">Maksimal 6 bulan / 180 hari. Bayar via Tripay QRIS.</p>
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {/* Trial / gratis (priceIdr === 0) */}
+            {data.plans?.filter((p) => p.priceIdr === 0 && p.isActive).map((plan) => {
+              const isSewa = plan.type === 'SEWA_BOT';
+              const gid = groupJids[plan.id] || '';
+              const gidOk = !isSewa || gid.trim().endsWith('@g.us');
+              const alreadyClaimed = data.subscriptions?.some(
+                (s) => s.plan?.id === plan.id
+              );
+              return (
+                <GlassPanel key={plan.id} className="flex flex-col justify-between p-4 bg-neon/10 border-neon/30">
+                  <div>
+                    <span className={`rounded px-2 py-0.5 text-[11px] font-black ${isSewa ? 'bg-electric/20 text-electric' : 'bg-neon/20 text-neon'}`}>
+                      {isSewa ? 'SEWA BOT • TRIAL' : 'JADIBOT • TRIAL'}
+                    </span>
+                    <h3 className="mt-2 text-base font-black text-white">{plan.name}</h3>
+                    <p className="text-xs text-zinc-400">Durasi {plan.durationDays} hari • Gratis (1x per user)</p>
+                    <div className="my-3 text-2xl font-black text-neon">Gratis</div>
+                  </div>
+                  <div className="space-y-2">
+                    {isSewa && !alreadyClaimed && (
+                      <div>
+                        <label htmlFor={`trial-gid-${plan.id}`} className="mb-1 block text-xs font-bold uppercase text-zinc-400">Group JID</label>
+                        <input
+                          id={`trial-gid-${plan.id}`}
+                          type="text"
+                          value={gid}
+                          onChange={(e) => setGroupJids({ ...groupJids, [plan.id]: e.target.value })}
+                          placeholder="12036...@g.us"
+                          className="w-full rounded-xl border-2 border-white/20 bg-void px-3 py-1.5 text-xs text-white focus:border-electric focus:outline-none"
+                        />
+                        {gid.trim() && !gidOk && (
+                          <p className="mt-1 text-xs font-bold text-hot">Harus berakhiran @g.us</p>
+                        )}
+                      </div>
+                    )}
+                    {alreadyClaimed ? (
+                      <BrutalButton disabled variant="ghost" className="w-full opacity-50">
+                        Sudah Diaktifkan
+                      </BrutalButton>
+                    ) : (
+                      <BrutalButton
+                        onClick={() => activateTrial(plan.id, gid)}
+                        disabled={trialBusy === plan.id || (isSewa && !gidOk)}
+                        variant="secondary"
+                        className="w-full"
+                      >
+                        {trialBusy === plan.id ? 'Mengaktifkan...' : 'Aktifkan Trial Gratis'}
+                      </BrutalButton>
+                    )}
+                  </div>
+                </GlassPanel>
+              );
+            })}
+            {/* Paket berbayar */}
             {data.plans?.filter((p) => p.priceIdr > 0).map((plan) => {
               const isSewa = plan.type === 'SEWA_BOT';
               const gid = groupJids[plan.id] || '';

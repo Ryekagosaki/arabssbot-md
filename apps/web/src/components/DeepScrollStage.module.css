@@ -1,0 +1,359 @@
+.journey {
+  --depth: 0;
+  --tilt: 0;
+  --travel: 900px;
+  position: relative;
+  background: var(--void);
+  overflow-x: hidden;
+}
+
+.stage {
+  position: sticky;
+  top: 0;
+  height: 100svh;
+  overflow: hidden;
+  border-bottom: 2px solid var(--line);
+  perspective: 900px;
+  perspective-origin: 42% 46%;
+  background: #09090b;
+}
+
+.stage::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(90deg, rgba(9, 9, 11, 0.9) 0%, transparent 38%, rgba(9, 9, 11, 0.35) 100%);
+}
+
+.camera {
+  position: absolute;
+  inset: 0;
+  transform-style: preserve-3d;
+  transform: translate3d(calc(var(--tilt) * -18px), 0, calc(var(--depth) * var(--travel))) rotateY(calc(var(--tilt) * -5deg));
+  will-change: transform;
+}
+
+.camera::before,
+.camera::after {
+  content: '';
+  position: absolute;
+  top: -30%;
+  bottom: -30%;
+  width: 46%;
+  opacity: 0.5;
+  background: repeating-linear-gradient(90deg, transparent 0 58px, rgba(255, 255, 255, 0.12) 59px 60px);
+}
+
+.camera::before {
+  left: -18%;
+  transform-origin: 100% 50%;
+  transform: rotateY(68deg) translateZ(-180px);
+}
+
+.camera::after {
+  right: -18%;
+  transform-origin: 0 50%;
+  transform: rotateY(-68deg) translateZ(-180px);
+}
+
+.floor {
+  position: absolute;
+  left: -35%;
+  right: -35%;
+  bottom: -45%;
+  height: 120%;
+  background-image:
+    linear-gradient(rgba(34, 211, 238, 0.24) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(163, 230, 53, 0.14) 1px, transparent 1px);
+  background-size: 64px 64px;
+  background-position: 0 calc(var(--depth) * 640px), 0 0;
+  transform-origin: 50% 100%;
+  transform: rotateX(76deg) translateZ(-200px) scale(calc(1 + var(--depth) * 1.35));
+  opacity: 0.72;
+  -webkit-mask-image: linear-gradient(to top, #000 35%, transparent 88%);
+  mask-image: linear-gradient(to top, #000 35%, transparent 88%);
+}
+
+.wordmark {
+  position: absolute;
+  top: 16%;
+  left: 6%;
+  width: 80%;
+  height: 22%;
+  font-family: var(--font-display), sans-serif;
+  font-size: clamp(4rem, 12vw, 11rem);
+  font-weight: 900;
+  line-height: 1;
+  letter-spacing: -0.08em;
+  white-space: nowrap;
+  color: transparent;
+  -webkit-text-stroke: 2px rgba(255, 255, 255, 0.16);
+  transform: translateZ(-880px);
+}
+
+.wordmark span {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  transform: translateX(40px);
+}
+
+.journey[data-active='0'] .wordmark span[data-word='0'],
+.journey[data-active='1'] .wordmark span[data-word='1'],
+.journey[data-active='2'] .wordmark span[data-word='2'],
+.journey[data-active='3'] .wordmark span[data-word='3'] {
+  opacity: 1;
+  transform: translateX(0);
+}
+
+.plane {
+  position: absolute;
+  width: min(40vw, 420px);
+  min-height: 260px;
+  padding: 1.5rem;
+  border: 2px solid var(--accent);
+  border-radius: var(--brutal-radius);
+  background: rgba(9, 9, 11, 0.92);
+  box-shadow: 10px 10px 0 0 var(--accent);
+  color: #fff;
+  transform-style: preserve-3d;
+  backface-visibility: hidden;
+  /* Position driven by CSS vars from JS: --plane-z and --plane-rot-y */
+  transform: translate3d(0, 0, var(--plane-z, -800px)) rotateY(var(--plane-rot-y, 15deg));
+}
+
+.planePair {
+  left: 8%;
+  top: 20%;
+}
+
+.planeLaunch {
+  left: 15%;
+  top: 26%;
+}
+
+.planeCommand {
+  left: 9%;
+  top: 21%;
+}
+
+.planeScale {
+  left: 17%;
+  top: 27%;
+}
+
+.planeTag,
+.planeFoot {
+  display: block;
+  font-family: var(--font-mono), monospace;
+  font-size: 0.68rem;
+  font-weight: 800;
+  letter-spacing: 0.16em;
+  color: var(--accent);
+}
+
+.planeFoot {
+  margin-top: 1.5rem;
+  color: var(--muted);
+}
+
+.pairCode {
+  display: block;
+  margin-top: 1.6rem;
+  font-family: var(--font-display), sans-serif;
+  font-size: clamp(2rem, 4vw, 3.4rem);
+  font-weight: 900;
+  line-height: 1;
+  letter-spacing: 0.12em;
+  color: var(--accent);
+}
+
+.statusRow {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-top: 0.9rem;
+  padding-bottom: 0.6rem;
+  border-bottom: 1px solid rgba(255, 255, 0, 0.14);
+  font-family: var(--font-mono), monospace;
+  font-size: 0.78rem;
+}
+
+.statusRow span { color: var(--muted); }
+.statusRow b { color: var(--accent); }
+
+.commandGrid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 1.4rem;
+}
+
+.commandGrid span {
+  border: 1px solid var(--accent);
+  padding: 0.35rem 0.5rem;
+  font-family: var(--font-mono), monospace;
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: #fff;
+}
+
+.scaleBars {
+  display: flex;
+  align-items: flex-end;
+  gap: 0.5rem;
+  height: 110px;
+  margin-top: 1.5rem;
+}
+
+.scaleBars span {
+  flex: 1;
+  border: 1px solid var(--accent);
+  background: var(--accent);
+}
+
+.scaleBars span:nth-child(1) { height: 32%; opacity: 0.35; }
+.scaleBars span:nth-child(2) { height: 58%; opacity: 0.5; }
+.scaleBars span:nth-child(3) { height: 44%; opacity: 0.4; }
+.scaleBars span:nth-child(4) { height: 76%; opacity: 0.65; }
+.scaleBars span:nth-child(5) { height: 62%; opacity: 0.5; }
+.scaleBars span:nth-child(6) { height: 100%; }
+
+.steps {
+  position: relative;
+  z-index: 2;
+  margin-top: -100svh;
+  margin-left: 54%;
+  width: 46%;
+  padding: 0 4vw 0 0;
+}
+
+.step {
+  display: flex;
+  min-height: 100svh;
+  align-items: center;
+}
+
+.stepCard {
+  width: min(100%, 520px);
+  padding: 2rem 2rem 2.25rem;
+  border: 2px solid rgba(255, 255, 255, 0.32);
+  border-left: 6px solid var(--accent);
+  border-radius: var(--brutal-radius);
+  background: #09090b;
+  box-shadow: 8px 8px 0 0 var(--accent);
+}
+
+.stepNo {
+  display: block;
+  font-family: var(--font-mono), monospace;
+  font-size: 0.68rem;
+  font-weight: 800;
+  letter-spacing: 0.16em;
+  color: var(--accent);
+}
+
+.stepTitle {
+  margin-top: 0.9rem;
+  font-family: var(--font-display), sans-serif;
+  font-size: clamp(2.6rem, 5vw, 4.4rem);
+  font-weight: 900;
+  line-height: 0.92;
+  letter-spacing: -0.055em;
+  color: #fff;
+}
+
+.stepCopy {
+  margin-top: 1.1rem;
+  font-size: 0.98rem;
+  line-height: 1.65;
+  color: #d4d4d8;
+}
+
+/* Responsive breakpoints — 320 / 390 / 768 / 1024 / 1440, zero horizontal overflow */
+
+@media (max-width: 1439px) {
+  .stage { perspective-origin: 50% 46%; }
+  .plane { width: min(75vw, 420px); }
+  .planePair { left: 6%; top: 18%; }
+  .planeLaunch { left: 13%; top: 22%; }
+  .planeCommand { left: 8%; top: 18%; }
+  .planeScale { left: 15%; top: 24%; }
+  .steps { margin-left: 52%; width: 48%; }
+}
+
+@media (max-width: 1023px) {
+  .stage { perspective-origin: 50% 44%; }
+  .plane { width: min(80vw, 360px); min-height: 220px; padding: 1.25rem; }
+  .planePair { left: 5%; top: 15%; }
+  .planeLaunch { left: 12%; top: 20%; }
+  .planeCommand { left: 7%; top: 16%; }
+  .planeScale { left: 14%; top: 22%; }
+  .wordmark { top: 12%; left: 4%; font-size: clamp(3rem, 15vw, 8rem); transform: translateZ(-760px); }
+  .steps { margin-left: 50%; width: 50%; }
+}
+
+@media (max-width: 767px) {
+  .stage { perspective-origin: 50% 42%; }
+  .camera::before, .camera::after { opacity: 0.28; }
+  .plane { width: min(85vw, 320px); min-height: 190px; padding: 1.1rem; }
+  .planePair { left: 6%; top: 14%; }
+  .planeLaunch { left: 13%; top: 18%; }
+  .planeCommand { left: 6%; top: 15%; }
+  .planeScale { left: 15%; top: 20%; }
+  .wordmark { top: 10%; left: 5%; font-size: clamp(2.5rem, 18vw, 6rem); transform: translateZ(-760px); }
+  .steps {
+    margin-top: -100svh;
+    margin-left: 0;
+    width: 100%;
+    padding: 0 5vw 7vh;
+  }
+  .step { align-items: flex-end; }
+  .stepCard { padding: 1.25rem; box-shadow: 6px 6px 0 0 var(--accent); }
+}
+
+@media (max-width: 389px) {
+  .plane { min-height: 170px; padding: 1rem; }
+  .planeTag, .planeFoot { font-size: 0.6rem; }
+  .statusRow { font-size: 0.68rem; }
+  .stepCard { padding: 1rem; }
+  .stepTitle { font-size: 2.4rem; }
+  .stepCopy { font-size: 0.9rem; }
+}
+
+@media (max-width: 320px) {
+  .plane { width: min(90vw, 300px); min-height: 160px; padding: 0.85rem; }
+  .planePair { left: 5%; top: 12%; }
+  .planeLaunch { left: 12%; top: 16%; }
+  .planeCommand { left: 5%; top: 13%; }
+  .planeScale { left: 14%; top: 18%; }
+  .wordmark { left: 3%; font-size: clamp(2rem, 20vw, 5rem); }
+  .stepCard { padding: 0.85rem; }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .plane { background: #09090b; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .stage {
+    position: relative;
+    height: auto;
+    border-bottom: 0;
+  }
+  .camera,
+  .stage::after { display: none; }
+  .steps {
+    margin-top: 0;
+    margin-left: 0;
+    width: 100%;
+    padding: 2rem 5vw 3rem;
+  }
+  .step {
+    min-height: 0;
+    margin-bottom: 1.5rem;
+    align-items: stretch;
+  }
+  .stepCard { width: 100%; }
+}

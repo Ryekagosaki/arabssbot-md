@@ -31,6 +31,7 @@ export default function AdminPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [confirming, setConfirming] = useState(null);
+  const [extending, setExtending] = useState(null);
   const [name, setName] = useState('');
   const [type, setType] = useState('JADIBOT');
   const [durationDays, setDurationDays] = useState(30);
@@ -71,6 +72,22 @@ export default function AdminPage() {
     } catch (err) {
       setError(err.message || 'Force stop gagal');
       setConfirming(null);
+    }
+  }
+
+  async function confirmExtend(subscriptionId, days) {
+    try {
+      const res = await fetch('/api/admin/overview', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'EXTEND_SUB', subscriptionId, days })
+      });
+      if (!res.ok) throw new Error('Perpanjang gagal');
+      setExtending(null);
+      load();
+    } catch (err) {
+      setError(err.message || 'Perpanjang gagal');
+      setExtending(null);
     }
   }
 
@@ -117,7 +134,11 @@ export default function AdminPage() {
   const kpis = [
     { label: 'TOTAL USER', value: data?.usersCount ?? 0, sub: 'terdaftar' },
     { label: 'SUBS AKTIF', value: data?.activeSubs ?? 0, sub: 'berlaku' },
+    { label: 'SUBS SEWA BOT', value: data?.subsSewaBot ?? 0, sub: 'grup aktif' },
+    { label: 'SUBS JADIBOT', value: data?.subsJadibot ?? 0, sub: 'nomor sendiri' },
     { label: 'PENDAPATAN', value: rupiah(data?.revenuePaid), sub: 'transaksi PAID' },
+    { label: 'PENDAPATAN HARI INI', value: rupiah(data?.revenueToday), sub: 'transaksi PAID hari ini' },
+    { label: 'PENGGUNAAN HARI INI', value: data?.usageToday?.cmdTotal ?? 0, sub: 'perintah harian' },
     { label: 'SLOT VPS', value: `${slots.active}/${slots.max ?? 20}`, sub: slots.offline ? 'OFFLINE' : `${slots.available ?? 0} tersedia` },
     { label: 'WORKER DB', value: instances.length, sub: 'tercatat' },
     { label: 'GRUP SEWA', value: rentals.length, sub: 'nomor owner' }
@@ -273,9 +294,17 @@ export default function AdminPage() {
                           <BrutalButton onClick={() => setConfirming(null)} variant="ghost" className="text-xs px-3">Batal</BrutalButton>
                         </>
                       ) : (
-                        <BrutalButton onClick={() => setConfirming(inst.id)} variant="hot" className="text-xs px-3">
-                          <Square className="mr-1 inline h-3.5 w-3.5" /> Force Stop
-                        </BrutalButton>
+                        <>
+                          <BrutalButton onClick={() => setConfirming(inst.id)} variant="hot" className="text-xs px-3">
+                            <Square className="mr-1 inline h-3.5 w-3.5" /> Force Stop
+                          </BrutalButton>
+                          {inst.subscription?.id && (
+                            <>
+                              <BrutalButton onClick={() => confirmExtend(inst.subscription.id, 7)} variant="ghost" className="text-xs px-3" title="Perpanjang 7 hari">+7h</BrutalButton>
+                              <BrutalButton onClick={() => confirmExtend(inst.subscription.id, 30)} variant="ghost" className="text-xs px-3" title="Perpanjang 30 hari">+30h</BrutalButton>
+                            </>
+                          )}
+                        </>
                       )}
                     </div>
                   </div>
@@ -290,7 +319,7 @@ export default function AdminPage() {
             {rentals.length ? (
               <div className={styles.tableWrap}>
                 <table className={styles.table}>
-                  <thead><tr><th>GROUP JID</th><th>PELANGGAN</th><th>PAKET</th><th>WORKER</th><th>AKTIF S/D</th></tr></thead>
+                  <thead><tr><th>GROUP JID</th><th>PELANGGAN</th><th>PAKET</th><th>WORKER</th><th>AKTIF S/D</th><th>AKSI</th></tr></thead>
                   <tbody>
                     {rentals.map((r) => (
                       <tr key={r.id}>
@@ -299,6 +328,14 @@ export default function AdminPage() {
                         <td>{r.subscription?.plan?.name || '—'}</td>
                         <td className={styles.mono}>{r.workerId}</td>
                         <td className={styles.muted}>{tanggal(r.expiredAt)}</td>
+                        <td>
+                          {r.subscription?.id && (
+                            <>
+                              <BrutalButton onClick={() => confirmExtend(r.subscription.id, 7)} variant="ghost" className="text-xs px-2" title="Perpanjang 7 hari">+7h</BrutalButton>
+                              <BrutalButton onClick={() => confirmExtend(r.subscription.id, 30)} variant="ghost" className="text-xs px-2" title="Perpanjang 30 hari">+30h</BrutalButton>
+                            </>
+                          )}
+                        </td>
                       </tr>
                     ))}
                   </tbody>

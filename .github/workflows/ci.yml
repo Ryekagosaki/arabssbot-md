@@ -15,5 +15,18 @@ jobs:
         with:
           node-version: "22"
       - run: npm install
-      - run: npm run check
-      - run: npm test
+      - name: Root check (CONSTRAINTS floor + smoke)
+        run: npm run check
+      - name: Root smoke test
+        run: npm test
+      - name: Floor diff guard (0 violation on touched files)
+        run: node scripts/check-floor.mjs
+      - name: Web tests
+        working-directory: apps/web
+        run: npm test
+      - name: Web production build
+        working-directory: apps/web
+        env:
+          NEXTAUTH_SECRET: "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+          ORCHESTRATOR_SECRET: "ci-dummy-orch-secret-do-not-use-in-production"
+        run: npm run build

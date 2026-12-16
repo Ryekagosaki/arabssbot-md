@@ -1,4 +1,4 @@
-import { checkTenantCommandPolicy } from "../lib/tenant-guard.js";
+import { checkTenantCommandPolicy, checkTenantUsage, categorizeCommand } from "../lib/tenant-guard.js";
 import { formatFriendlyError } from "../lib/graceful-errors.js";
 import { notifyOwnerAlert } from "../lib/owner-alert.js";
 import { getRoleFlags } from "../lib/command-acl.js";
@@ -242,6 +242,56 @@ export async function handleCommand(sock, msg, normalized, rawBody, trackSentId)
   const cmdStart = Date.now();
   let cmdFailed = false;
 
+  recordCommand(cmd);
+  const __tPolicy = checkTenantCommandPolicy(cmd);
+  if (!__tPolicy.allowed) { await reply(__tPolicy.reason).catch(() => {}); return; }
+
+  // Pengecekan usage & authorize ke web (internal API) untuk mode tenant/orchestrator.
+  const __usage = await checkTenantUsage({
+    tenantId: process.env.TENANT_ID || "",
+    groupJid: jid.endsWith("@g.us") ? jid : undefined,
+    commandCategory: categorizeCommand(cmd),
+  });
+  if (!__usage.allowed) {
+    await reply(__usage.reason || "⚠️ Perintah ini tidak dapat dijalankan saat ini.").catch(() => {});
+    return;
+  }
+
+  const __cfg = loadBotConfig();
+
+  const __runSafeCmd = async (tag, isHeavy, fn) => {
+    try {
+      return isHeavy ? await heavyQueue.run(fn) : await fn();
+    } catch (err) {
+      recordError();
+      logProd("ERROR", `CMD:${cmd || tag}`, err?.stack || err?.message || err);
+      notifyOwnerAlert(sock, __cfg, `CMD:${cmd || tag}`, err);
+      await reply(`⚠️ Gagal memproses perintah *.${cmd}*: ${formatFriendlyError(err)}`).catch(() => {});
+      return true;
+    }
+  };
+
+  const __senderNum = String(sender || "").split("@")[0].split(":")[0].replace(/[^0-9]/g, "");
+  const __botNum = String(sock.user?.id || "").split("@")[0].split(":")[0].replace(/[^0-9]/g, "");
+  const { isOwner: __isOwner, isPremium: __isPremium, isBanned: __isBanned } = getRoleFlags(__senderNum, __botNum, msg?.key?.fromMe, __cfg);
+  if (__cfg.mode === "self" && !__isOwner) return;
+  if (__isBanned) return;
+  if (!__isPremium && __senderNum) {
+    const __now = Date.now();
+    const __prev = __cooldowns.get(__senderNum) || 0;
+    if (__now - __prev < 1500) return;
+    __cooldowns.set(__senderNum, __now);
+    if (__cooldowns.size > 500) __cooldowns.clear();
+  }
+
+  if (__cfg.maintenance && !__isOwner) {
+    await reply(__cfg.maintenanceMsg || "⚠️ Bot sedang maintenance sebentar cuy!");
+    return;
+  }
+  if (__cfg.autoRead && msg?.key) sock.readMessages([msg.key]).catch(() => {});
+  if (__cfg.autoTyping && jid) sock.sendPresenceUpdate("composing", jid).catch(() => {});
+  if (__cfg.autoRecord && jid) sock.sendPresenceUpdate("recording", jid).catch(() => {});
+
   const FRAMES = ["⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏"];
   const BARS = ["▱▱▱▱", "▰▱▱▱", "▰▰▱▱", "▰▰▰▱", "▰▰▰▰"];
   let spinIdx = 0;
@@ -449,43 +499,7 @@ export async function handleCommand(sock, msg, normalized, rawBody, trackSentId)
       return reply(`✊✌️✋ *Suit*\n👤 Kamu: *${pick}*\n🤖 Bot: *${bot}*\n\n${status}`);
     }
 
-  recordCommand(cmd);
-  const __tPolicy = checkTenantCommandPolicy(cmd);
-  if (!__tPolicy.allowed) { await reply(__tPolicy.reason).catch(() => {}); return; }
-  const __cfg = loadBotConfig();
 
-  const __runSafeCmd = async (tag, isHeavy, fn) => {
-    try {
-      return isHeavy ? await heavyQueue.run(fn) : await fn();
-    } catch (err) {
-      recordError();
-      logProd("ERROR", `CMD:${cmd || tag}`, err?.stack || err?.message || err);
-      notifyOwnerAlert(sock, __cfg, `CMD:${cmd || tag}`, err);
-      await reply(`⚠️ Gagal memproses perintah *.${cmd}*: ${formatFriendlyError(err)}`).catch(() => {});
-      return true;
-    }
-  };
-
-  const __senderNum = String(sender || "").split("@")[0].split(":")[0].replace(/[^0-9]/g, "");
-  const __botNum = String(sock.user?.id || "").split("@")[0].split(":")[0].replace(/[^0-9]/g, "");
-  const { isOwner: __isOwner, isPremium: __isPremium, isBanned: __isBanned } = getRoleFlags(__senderNum, __botNum, msg?.key?.fromMe, __cfg);
-  if (__cfg.mode === "self" && !__isOwner) return;
-  if (__isBanned) return;
-  if (!__isPremium && __senderNum) {
-    const __now = Date.now();
-    const __prev = __cooldowns.get(__senderNum) || 0;
-    if (__now - __prev < 1500) return;
-    __cooldowns.set(__senderNum, __now);
-    if (__cooldowns.size > 500) __cooldowns.clear();
-  }
-
-  if (__cfg.maintenance && !__isOwner) {
-    await reply(__cfg.maintenanceMsg || "⚠️ Bot sedang maintenance sebentar cuy!");
-    return;
-  }
-  if (__cfg.autoRead && msg?.key) sock.readMessages([msg.key]).catch(() => {});
-  if (__cfg.autoTyping && jid) sock.sendPresenceUpdate("composing", jid).catch(() => {});
-  if (__cfg.autoRecord && jid) sock.sendPresenceUpdate("recording", jid).catch(() => {});
 
 
     if (await __runSafeCmd("downloader", typeof DOWNLOADER_COMMANDS !== "undefined" && DOWNLOADER_COMMANDS.includes(cmd), () => handleDownloaderCommand({ cmd, text, send, reply, config }))) return;
@@ -497,6 +511,11 @@ export async function handleCommand(sock, msg, normalized, rawBody, trackSentId)
     if (await __runSafeCmd("games50", false, () => handleGames50Command({ cmd, text, jid, sender, pushName, send, reply, config }))) return;
 
     if (await __runSafeCmd("dev50", false, () => handleDev50Command({ cmd, text, args, rawBody, reply, config }))) return;
+    if (await __runSafeCmd("ai50", false, () => handleAi50Command({ sock, msg, cmd, args, text, jid, reply }))) return;
+    if (await __runSafeCmd("search50", false, () => handleSearch50Command({ sock, msg, cmd, args, text, jid, reply }))) return;
+    if (await __runSafeCmd("music50", false, () => handleMusic50Command({ sock, msg, cmd, args, text, jid, reply }))) return;
+    if (await __runSafeCmd("group50", false, () => handleGroup50Command({ sock, msg, cmd, args, text, jid, sender, reply }))) return;
+    if (await __runSafeCmd("owner50", false, () => handleOwner50Command({ sock, msg, cmd, args, text, jid, sender, reply }))) return;
 
     if (cmd === "menu" || cmd === "help") {
       const totalCmds = MENU_CATEGORIES.reduce((acc, c) => acc + c.commands.length, 0);

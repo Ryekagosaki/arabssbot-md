@@ -13,7 +13,7 @@ export const config = {
   ownerName: process.env.OWNER_NAME || "Owner",
   ownerNumber: normalizePhone(process.env.OWNER_NUMBER || "6281234567890"),
   prefix: process.env.BOT_PREFIX || ".",
-  pairingNumber: normalizePhone(process.env.PAIRING_NUMBER || ""),
+  pairingNumber: normalizePhone(process.env.PAIRING_PHONE || process.env.PAIRING_NUMBER || ""),
   stickerPack: process.env.STICKER_PACK || "ArabssBot Pack",
   stickerAuthor: process.env.STICKER_AUTHOR || "Arabss",
 };

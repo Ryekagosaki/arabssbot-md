@@ -2,7 +2,7 @@
 // Orchestrator emits named events (`status`, `pairing`, `log`); the dashboard
 // consumes a small list of actions instead of knowing the wire format.
 
-const TERMINAL_STATUSES = new Set(['CONNECTED', 'STOPPED', 'EXPIRED']);
+const TERMINAL_STATUSES = new Set(["CONNECTED", "STOPPED", "EXPIRED", "ERROR"]);
 
 function parsePayload(raw) {
   try {
@@ -24,9 +24,10 @@ export function parseInstanceEvent(event, raw) {
     return typeof payload.line === 'string' ? [{ type: 'log', line: payload.line }] : [];
   }
 
-  if (event === 'status') {
+  if (event === "status") {
     const actions = [];
-    if (payload.pairingCode) actions.push({ type: 'pairing', code: payload.pairingCode });
+    if (payload.pairingCode) actions.push({ type: "pairing", code: payload.pairingCode });
+    if (typeof payload.error === "string" && payload.error) actions.push({ type: "log", line: payload.error });
     if (TERMINAL_STATUSES.has(payload.status)) {
       actions.push({ type: 'terminal', status: payload.status });
     }

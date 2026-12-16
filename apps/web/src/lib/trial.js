@@ -21,8 +21,7 @@ export async function provisionFreeTrialIfEligible(userId) {
         userId: user.id,
         planId: trialPlan.id,
         status: 'ACTIVE',
-        startsAt: now,
-        expiresAt
+        expiredAt: expiresAt
       }
     }),
     prisma.user.update({

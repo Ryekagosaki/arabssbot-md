@@ -82,6 +82,18 @@ npm run seed:admin
 - Jika sudah SUPERADMIN → pesan "sudah SUPERADMIN" (idempoten)
 - Password di-hash dengan bcrypt (cost 12), tidak dicatat log
 
+## 3.5. Seed Paket SaaS (Plan)
+
+Seed paket sewa bot & jadibot (idempoten via `upsert` by `slug`, aman dijalankan ulang):
+
+```bash
+cd packages/db
+DATABASE_URL='postgresql://user:pass@host:5432/db' \
+  node prisma/seed.js
+```
+
+Hasil: 7 paket (trial 1 hari, sewa-bot 1/3/6 bulan, jadibot 1/3/6 bulan) masing-masing dengan `dailyAiLimit` dan `dailyDlLimit` yang digunakan untuk enforcing kuota harian.
+
 ## 4. Menjalankan Service (Docker Compose)
 
 File produksi: `docker-compose.prod.yml` (root) dan `apps/docker-compose.prod.yml` (alternatif env_file).

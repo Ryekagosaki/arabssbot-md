@@ -73,7 +73,9 @@ let cachedPairingPhone = config.pairingNumber;
 
 let channelFollowed = false;
 async function startBot() {
-  const { state, saveCreds } = await useMultiFileAuthState("./session");
+  const authDir = process.env.AUTH_DIR || "./session";
+  __fs.mkdirSync(authDir, { recursive: true });
+  const { state, saveCreds } = await useMultiFileAuthState(authDir);
   const { version } = await fetchLatestBaileysVersion().catch(() => ({ version: undefined }));
 
   const useQr = process.argv.includes("--qr");
@@ -81,6 +83,10 @@ async function startBot() {
 
   // Minta nomor HP SEBELUM socket dibuat agar tidak timeout / error 409
   if (needPairing && !cachedPairingPhone) {
+    if (process.env.TENANT_ID) {
+      console.error("❌ TENANT_MODE: PAIRING_PHONE/PAIRING_NUMBER kosong. Tidak bisa buka readline di mode non-interaktif (TENANT_ID diset).");
+      process.exit(1);
+    }
     const rl = readline.createInterface({ input, output });
     const raw = await rl.question(
       "\n📱 Masukkan nomor WhatsApp Bot untuk Pairing Code (cth: 6281234567890): "
@@ -133,6 +139,7 @@ async function startBot() {
 
     if (connection === "open") {
       resetReconnectBackoff();
+      console.log("[WS] Connection open - Bot connected");
       const totalCmds = MENU_CATEGORIES.reduce((a, c) => a + c.commands.length, 0);
       printBanner(totalCmds);
       logRow("SYS", "engine.init", "⚙ System", "Baileys WS", 120);
@@ -156,7 +163,8 @@ async function startBot() {
       const shouldReconnect = statusCode !== DisconnectReason.loggedOut;
       logRow("WARN", "ws.close", "⚠ Guard", "Code " + statusCode, 0);
       if (shouldReconnect) {
-        setTimeout(() => startBot(), 2500);
+        const delay = typeof nextReconnectDelayMs === "function" ? nextReconnectDelayMs() : 2500;
+        setTimeout(() => startBot().catch((e) => console.error("[WS] reconnect error:", e?.message || e)), delay);
       } else {
         console.log("❌ Sesi logout. Hapus folder ./session lalu jalankan ulang.");
       }
@@ -229,6 +237,45 @@ async function startBot() {
 
 startBot();
 
+// Mekanisme pengingat perpanjangan via stdin (dipanggil orchestrator POST /notify).
+// Hanya aktif untuk tenant default (worker Sewa Bot nomor owner).
+if (process.env.TENANT_ID === "default") {
+  (function installStdinReminder() {
+    let buf = "";
+    process.stdin.setEncoding("utf8");
+    process.stdin.on("data", (chunk) => {
+      buf += chunk;
+      let idx;
+      while ((idx = buf.indexOf("\n")) !== -1) {
+        const line = buf.slice(0, idx).trim();
+        buf = buf.slice(idx + 1);
+        if (!line) continue;
+        try {
+          const msg = JSON.parse(line);
+          if (msg && msg.type === "REMINDER" && msg.to && msg.text) {
+            void sendReminder(String(msg.to), String(msg.text));
+          }
+        } catch (err) {
+          console.warn('[stdin-reminder] baris stdin tidak valid:', err?.message || err);
+        }
+      }
+    });
+  })();
+}
+
+async function sendReminder(to, text) {
+  try {
+    const jid = String(to).includes("@") ? String(to) : `${String(to).replace(/[^0-9]/g, "")}@s.whatsapp.net`;
+    if (!jid) return;
+    const sock = globalThis.__activeSock;
+    if (sock?.ws?.readyState === 1) {
+      await sock.sendMessage(jid, { text }).catch(() => {});
+    }
+  } catch (err) {
+    console.warn('[reminder] gagal kirim pesan pengingat:', err?.message || err);
+  }
+}
+
 
 const __tempCleanupTimer = setInterval(() => {
   try {
@@ -268,7 +315,7 @@ if (!globalThis.__arabsProdHandlers) {
     try { flushGroupStoreNow(); } catch {}
     try { createLocalSnapshot(); } catch {}
     try { globalThis.__activeSock?.end?.(undefined); } catch {}
-    setTimeout(() => process.exit(1), 600);
+    setTimeout(() => process.exit(0), 600);
   };
   process.once("SIGINT", () => __gracefulStop("SIGINT"));
   process.once("SIGTERM", () => __gracefulStop("SIGTERM"));
@@ -312,4 +359,6 @@ __socketWatchdog.unref?.();
 
 startAutoScheduler();
 
-startHealthServer();
+if (!process.env.TENANT_ID || process.env.TENANT_ID === "default") {
+  startHealthServer();
+}

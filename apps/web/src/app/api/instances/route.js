@@ -48,6 +48,9 @@ export async function POST(req) {
     }
 
     const slots = await getSlotsStatus();
+    if (slots.offline) {
+      return NextResponse.json({ error: "Orchestrator sedang offline. Coba beberapa saat lagi." }, { status: 503 });
+    }
 
     if (mode === 'SEWA_BOT') {
       const groupJid = normalizeGroupJid(body.groupJid);
@@ -125,13 +128,24 @@ export async function POST(req) {
     }
 
     const instanceId = randomUUID();
-    const instance = await prisma.botInstance.create({
-      data: {
+    const configPayload = { botName, prefix, ...apiKeys };
+
+    // Upsert agar user yang sudah memiliki BotInstance (mis. hasil trial JADIBOT
+    // yang dibikin STOPPED) dapat memulai ulang tanpa tabrakan constraint
+    // subscriptionId yang bersifat @unique.
+    const instance = await prisma.botInstance.upsert({
+      where: { subscriptionId: activeSub.id },
+      create: {
         id: instanceId,
         subscriptionId: activeSub.id,
         phoneNumber: phone,
         authDir: `data/tenants/${instanceId}/auth`,
-        configEnc: encryptJson({ botName, prefix, ...apiKeys }),
+        configEnc: encryptJson(configPayload),
+        status: 'PAIRING'
+      },
+      update: {
+        phoneNumber: phone,
+        configEnc: encryptJson(configPayload),
         status: 'PAIRING'
       }
     });
@@ -139,12 +153,13 @@ export async function POST(req) {
     const orchRes = await orchFetch('/instances/start', {
       method: 'POST',
       body: JSON.stringify({
-        tenantId: workerTenantId('JADIBOT', instanceId),
-        instanceId,
+        tenantId: workerTenantId('JADIBOT', instance.id),
+        instanceId: instance.id,
         phoneNumber: phone,
         expiredAtMs: activeSub.expiredAt.getTime(),
         botName,
-        prefix
+        prefix,
+        apiKeys
       })
     });
 
@@ -167,6 +182,7 @@ export async function POST(req) {
       note: 'Masukkan 8-digit pairing code yang muncul di dashboard.'
     }, { status: 201 });
   } catch (err) {
-    return NextResponse.json({ error: err?.message || 'Gagal membuat instance' }, { status: 500 });
+    console.error("[api/instances] error:", err);
+    return NextResponse.json({ error: "Gagal memproses instance bot" }, { status: 500 });
   }
 }

@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server';
 import { getServerSession } from 'next-auth';
 import { authOptions } from '../../../lib/auth.js';
 import { prisma } from '../../../lib/prisma.js';
-import { createTripayTransaction } from '../../../../../packages/shared/tripay.js';
+import { createTripayTransaction } from '../../../../../../packages/shared/tripay.js';
 
 export async function POST(req) {
   const session = await getServerSession(authOptions);
@@ -23,10 +23,10 @@ export async function POST(req) {
       );
     }
 
-    const merchantRef = `ARB-${Date.now()}-${Math.random().toString(36).slice(2, 6).toUpperCase()}`;
+    const orderId = `ARB-${Date.now()}-${Math.random().toString(36).slice(2, 6).toUpperCase()}`;
     const tripayRes = await createTripayTransaction({
       method,
-      merchantRef,
+      merchantRef: orderId,
       amount: plan.priceIdr,
       customerName: session.user.name || 'ArabsBot User',
       customerEmail: session.user.email,
@@ -34,16 +34,20 @@ export async function POST(req) {
       returnUrl: `${process.env.NEXTAUTH_URL || 'https://arabkoding.my.id'}/dashboard`
     });
 
+    const reference = tripayRes?.data?.reference || null;
+    // Transaction has no metadata column; carry the SEWA_BOT group JID in gatewayRef
+    // so the webhook can create the rental after payment.
+    const gatewayRef = groupJid ? JSON.stringify({ reference, groupJid }) : reference;
+
     const tx = await prisma.transaction.create({
       data: {
         userId: session.user.id,
         planId: plan.id,
-        merchantRef,
-        tripayRef: tripayRes?.data?.reference || null,
+        orderId,
+        gatewayRef,
         amountIdr: plan.priceIdr,
-        status: 'UNPAID',
-        paymentUrl: tripayRes?.data?.checkout_url || null,
-        metadata: groupJid ? { groupJid } : undefined
+        status: 'PENDING',
+        checkoutUrl: tripayRes?.data?.checkout_url || null
       }
     });
 

@@ -1,0 +1,145 @@
+/* Login Page - Brutal Glass Design System */
+
+/* Tab Mode Buttons */
+.tabBtn {
+  flex: 1;
+  border-radius: 0px;
+  padding: 0.5rem 0;
+  font-size: 0.875rem;
+  font-weight: 900;
+  transition: background-color 120ms ease, color 120ms ease;
+  border: 2px solid var(--line);
+  cursor: pointer;
+}
+
+.tabBtn:hover {
+  background: rgba(163, 230, 53, 0.1);
+  color: #fff;
+}
+
+.tabBtn.active {
+  background: var(--neon);
+  color: var(--void);
+  border-color: var(--neon);
+}
+
+.tabBtn.inactive {
+  color: var(--muted);
+  background: transparent;
+}
+
+.tabBtn:focus-visible {
+  outline: 3px solid var(--electric);
+  outline-offset: 3px;
+}
+
+/* Error Message */
+.errorMessage {
+  border: 2px solid var(--hot);
+  background: rgba(244, 63, 94, 0.15);
+  padding: 0.75rem 1rem;
+  border-radius: 0px;
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: var(--hot);
+  margin-bottom: 1rem;
+}
+
+/* Input Fields */
+.inputField {
+  width: 100%;
+  border-radius: 0px;
+  border: 2px solid var(--line);
+  background: var(--void);
+  color: var(--ink);
+  padding: 0.75rem 1rem;
+  font-size: 0.875rem;
+  transition: border-color 120ms ease;
+}
+
+.inputField:focus {
+  outline: none;
+  border-color: var(--neon);
+}
+
+.inputField:focus-visible {
+  outline: 3px solid var(--electric);
+  outline-offset: 3px;
+}
+
+/* Label Styling */
+.label {
+  display: block;
+  font-size: 0.75rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--muted);
+  margin-bottom: 0.375rem;
+}
+
+/* Button Variants */
+.btnPrimary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  border: 3px solid var(--ink);
+  background: var(--neon);
+  color: var(--void);
+  font-weight: 900;
+  padding: 0.75rem 1.25rem;
+  box-shadow: 4px 4px 0 0 var(--ink);
+  transform: translate(0, 0);
+  transition: transform 120ms ease, box-shadow 120ms ease, background-color 120ms ease;
+  border-radius: 0px;
+  cursor: pointer;
+  min-height: 44px;
+}
+
+.btnPrimary:hover {
+  transform: translate(-2px, -2px);
+  box-shadow: 8px 8px 0 0 var(--ink);
+}
+
+.btnPrimary:active {
+  transform: translate(2px, 2px);
+  box-shadow: 4px 4px 0 0 var(--ink);
+}
+
+.btnPrimary:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+  transform: none;
+  box-shadow: 4px 4px 0 0 var(--ink);
+}
+
+.btnPrimary:focus-visible {
+  outline: 3px solid var(--electric);
+  outline-offset: 3px;
+}
+
+/* Glass Panel */
+.glassPanel {
+  padding: 1.5rem;
+}
+
+/* Responsive Adjustments */
+@media (max-width: 520px) {
+  .glassPanel {
+    padding: 1rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .btnPrimary,
+  .btnPrimary:hover,
+  .btnPrimary:active {
+    transform: none;
+    transition: none;
+  }
+  
+  .tabBtn {
+    transition: none;
+  }
+}

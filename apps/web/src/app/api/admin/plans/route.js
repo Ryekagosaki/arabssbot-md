@@ -1,0 +1,56 @@
+import { NextResponse } from 'next/server';
+import { getServerSession } from 'next-auth';
+import { authOptions } from '../../../../lib/auth.js';
+import { prisma } from '../../../../lib/prisma.js';
+
+export async function GET() {
+  const session = await getServerSession(authOptions);
+  if (session?.user?.role !== 'SUPERADMIN') {
+    return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
+  }
+  const plans = await prisma.plan.findMany({ orderBy: { priceIdr: 'asc' } });
+  return NextResponse.json({ plans });
+}
+
+export async function POST(req) {
+  const session = await getServerSession(authOptions);
+  if (session?.user?.role !== 'SUPERADMIN') {
+    return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
+  }
+
+  let body;
+  try {
+    body = await req.json();
+  } catch (_err) {
+    return NextResponse.json({ error: 'Body tidak valid' }, { status: 400 });
+  }
+  if (body.action === 'TOGGLE' && body.planId) {
+    const existing = await prisma.plan.findUnique({ where: { id: body.planId } });
+    if (!existing) return NextResponse.json({ error: 'Plan not found' }, { status: 404 });
+    const updated = await prisma.plan.update({
+      where: { id: existing.id },
+      data: { isActive: !existing.isActive }
+    });
+    return NextResponse.json({ ok: true, plan: updated });
+  }
+
+  const durationDays = Math.min(Math.max(Number(body.durationDays) || 30, 1), 180);
+  const priceIdr = Math.max(Number(body.priceIdr) || 0, 0);
+  const type = body.type === 'SEWA_BOT' ? 'SEWA_BOT' : 'JADIBOT';
+  const name = String(body.name || 'Paket Custom').trim();
+  const slug = String(body.slug || `${type.toLowerCase()}-${durationDays}d-${Date.now()}`)
+    .toLowerCase()
+    .replace(/[^a-z0-9-]/g, '-');
+
+  try {
+    const plan = await prisma.plan.create({
+      data: { slug, name, type, durationDays, priceIdr, isActive: true }
+    });
+    return NextResponse.json({ ok: true, plan }, { status: 201 });
+  } catch (err) {
+    if (err?.code === 'P2002') {
+      return NextResponse.json({ error: 'Slug paket sudah digunakan.' }, { status: 409 });
+    }
+    return NextResponse.json({ error: err?.message || 'Gagal membuat paket' }, { status: 500 });
+  }
+}

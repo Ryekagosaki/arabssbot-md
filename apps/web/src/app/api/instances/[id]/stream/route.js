@@ -1,6 +1,6 @@
 import { getServerSession } from 'next-auth';
 import { authOptions } from '../../../../../lib/auth.js';
-import { prisma } from '../../../../../lib/prisma.js';
+import { findOwnedInstance } from '../../../../../lib/instance-access.js';
 
 export const dynamic = 'force-dynamic';
 
@@ -10,16 +10,23 @@ export async function GET(_req, { params }) {
     return new Response('Unauthorized', { status: 401 });
   }
 
-  const instance = await prisma.botInstance.findUnique({ where: { id: params.id } });
-  if (!instance || (instance.userId !== session.user.id && session.user.role !== 'ADMIN')) {
-    return new Response('Forbidden', { status: 403 });
+  const access = await findOwnedInstance(params.id, session.user.id, session.user.role);
+  if (access.error) {
+    return new Response(access.error, { status: access.status });
   }
 
-  const orchUrl = process.env.ORCHESTRATOR_URL || 'http://127.0.0.1:4001';
-  const upstream = await fetch(`${orchUrl}/instances/${instance.id}/stream`, {
-    headers: { 'x-orchestrator-secret': process.env.ORCHESTRATOR_SECRET || 'dev-secret-change-me' },
+  const orchUrl = process.env.ORCHESTRATOR_URL || "http://127.0.0.1:4000";
+  const secret = process.env.INTERNAL_API_SECRET || process.env.ORCHESTRATOR_SECRET || "";
+  const upstream = await fetch(`${orchUrl}/instances/${access.instance.id}/stream`, {
+    headers: {
+      "x-orchestrator-secret": secret,
+      "x-internal-secret": secret
+    },
     cache: 'no-store'
   });
+  if (!upstream.ok || !upstream.body) {
+    return new Response('Orchestrator stream tidak tersedia', { status: 502 });
+  }
 
   return new Response(upstream.body, {
     headers: {
