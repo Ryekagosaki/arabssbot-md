@@ -102,7 +102,12 @@ body::after {
   color: var(--void);
 }
 
-:where(a, button, input, textarea, select, summary):focus-visible {
+a:focus-visible,
+button:focus-visible,
+input:focus-visible,
+textarea:focus-visible,
+select:focus-visible,
+summary:focus-visible {
   outline: 3px solid var(--electric);
   outline-offset: 3px;
   border-radius: 2px;

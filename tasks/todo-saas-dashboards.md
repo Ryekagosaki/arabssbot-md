@@ -1,43 +1,26 @@
 # SaaS Dashboard & Provisioning Tasks
 
-## Phase 1: Identity & theme foundation
-- [x] T1: Seed akun SUPERADMIN dari env
-  - Acceptance: `ADMIN_EMAIL`/`ADMIN_PASSWORD` → user SUPERADMIN; idempoten; password bcrypt; tidak ada secret hardcoded; validasi email & panjang password ✅
-  - Verify: `node --check`, unit test validator, `check-floor --scope packages/db --scope tasks` ✅
-  - Files: `packages/db/prisma/seed.js`, `.env.saas.example`, `apps/web/tests/admin-seed.test.mjs`
+## Phase 1-3: Identity, Provisioning, Consoles
+- [x] T1–T6 selesai (commit 26d5ef0)
 
-## Phase 2: Provisioning
-- [x] T2: Token tema admin terpisah + shell admin ✅
-  - Acceptance: admin memakai variabel `--admin-*`; tampilan tidak identik dengan user; focus-visible & reduced-motion tetap ✅
-  - Verify: build + CDP computed style (admin vs user berbeda) ✅
-  - Files: `apps/web/src/app/globals.css`, `apps/web/src/components/ui/index.jsx`
+## Phase 4: Auth flow lengkap (T7)
+- [x] T7: Register → Login → role gate → redirect ✅
+  - Verify: code review + nyata via session cookie (dashboard mengembalikan data user) ✅
 
-- [x] T3: SEWA_BOT provisioning API ✅
-  - Acceptance: subscription SEWA_BOT aktif + groupJid @g.us → worker owner-number jalan, GroupRental aktif, response tanpa pairing code; JADIBOT tidak terpengaruh ✅
-  - Verify: unit test validator/helper + build ✅
-  - Files: `apps/web/src/app/api/instances/route.js`, `apps/web/src/lib/provisioning.js`, `apps/web/tests/provisioning.test.mjs`
+## Phase 5: Provisioning end-to-end (T8)
+- [x] T8: Verifikasi orchestrator ↔ web API contract + SSE pairing ✅
+  - Verify: orchestrator /health+/slots 200; /api/instances JADIBOT mencapai prisma; SEWA_BOT contract via provisioning.test.mjs; instance-sse.test.mjs 8/8
 
-- [x] T4: JADIBOT hardening ✅
-  - Acceptance: nomor user divalidasi, status PAIRING/CONNECTED konsisten, SSE contract tidak berubah ✅
-  - Verify: test existing `instance-sse.test.mjs` + build ✅
-  - Files: `apps/web/src/app/api/instances/route.js`, `apps/web/src/app/dashboard/page.jsx`
+## Phase 6: Empty/error state & a11y (T9)
+- [x] T9: Empty state, error path, keyboard nav, focus ring ✅
+  - Fix: globals.css `:where:focus-visible` → explicit selector list (spesifikasi lebih tinggi, mengalahkan `focus:outline-none`)
+  - Verify: compiled CSS mengandung `a:focus-visible,button:focus-visible,...{outline:3px solid var(--electric)}` ✅
+  - Empty states: dashboard ("Belum ada instance Jadibot", "Belum ada grup tersewa", "Belum ada transaksi"), admin (users/plans/rentals/transactions kosong) ✅
 
-## Phase 3: Consoles
-- [x] T5: User dashboard 5 area ✅
-  - Acceptance: ringkasan, Sewa Bot (nomor owner, tanpa pairing), Jadibot pairing (nomor sendiri + SSE 8-digit), usage, transaksi tampil; tidak ada kontrol admin ✅
-  - Verify: build + CDP DOM check + floor ✅
-  - Files: `apps/web/src/app/dashboard/page.jsx`, `apps/web/src/app/dashboard/dashboard.module.css`, `apps/web/src/app/api/dashboard/route.js`
+## Phase 7: Dokumentasi deploy (T10)
+- [ ] T10: Env produksi, seed admin, migrasi, docker-compose prod
+  - Acceptance: tasks menjawab cara bikin admin, jalankan migrasi, run compose; env daftar lengkap
+  - Verify: file tasks/ ada, env daftar lengkap
 
-- [x] T6: Admin dashboard 7 area + gaya command-center ✅
-  - Acceptance: KPI, users, plans, instances, rentals, transactions, slot/health; SUPERADMIN only; visual jelas berbeda ✅
-  - Verify: build + CDP DOM check + floor ✅
-  - Files: `apps/web/src/app/admin/page.jsx`, `apps/web/src/app/admin/admin.module.css`, `apps/web/src/app/api/admin/overview/route.js`
-
-## Checkpoint 1
-- [x] Seed idempoten, syntax OK, floor clean ✅
-
-## Checkpoint 2
-- [x] Kedua mode provisioning terpisah, 16 test lulus ✅
-
-## Checkpoint 3
-- [x] Build 17+ route, floor clean, browser smoke 390/1280, console bersih ✅
+## Final
+- [ ] Ulang verifikasi semua (test, build, floor, runtime, CDP) → catat "stabil"
