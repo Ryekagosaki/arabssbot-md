@@ -1,6 +1,19 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '../../../../lib/prisma.js';
-import { verifyTripaySignature } from '../../../../../../packages/shared/tripay.js';
+import { verifyTripaySignature } from '../../../../../../../packages/shared/tripay.js';
+
+function decodeGatewayRef(raw) {
+  if (!raw || !raw.startsWith('{')) return { reference: raw, groupJid: null };
+  try {
+    const decoded = JSON.parse(raw);
+    return {
+      reference: decoded?.reference || null,
+      groupJid: typeof decoded?.groupJid === 'string' ? decoded.groupJid : null
+    };
+  } catch (_err) {
+    return { reference: raw, groupJid: null };
+  }
+}
 
 export async function POST(req) {
   try {
@@ -12,7 +25,7 @@ export async function POST(req) {
 
     const payload = JSON.parse(rawBody);
     const tx = await prisma.transaction.findUnique({
-      where: { merchantRef: payload.merchant_ref },
+      where: { orderId: payload.merchant_ref },
       include: { plan: true }
     });
     if (!tx) {
@@ -22,35 +35,65 @@ export async function POST(req) {
     if (payload.status === 'PAID' && tx.status !== 'PAID') {
       const now = new Date();
       const durationMs = Math.min(tx.plan.durationDays, 180) * 24 * 60 * 60 * 1000;
-      const expiresAt = new Date(now.getTime() + durationMs);
+      const expiredAt = new Date(now.getTime() + durationMs);
+      const { reference, groupJid } = decodeGatewayRef(tx.gatewayRef);
 
-      await prisma.$transaction(async (db) => {
-        await db.transaction.update({
-          where: { id: tx.id },
+      // Idempotent: hanya transaksi PENDING yang diproses. Duplikat callback
+      // (tx sudah PAID) akan dilewati di atas, dan race condition antara dua
+      // request paralel dicegah oleh kondisi status di bawah.
+      const updatedTx = await prisma.$transaction(async (db) => {
+        const txUpdated = await db.transaction.updateMany({
+          where: { id: tx.id, status: 'PENDING' },
           data: { status: 'PAID', paidAt: now }
         });
+        if (txUpdated.count === 0) {
+          return null; // sudah diproses request lain / sudah PAID
+        }
 
-        await db.subscription.create({
-          data: {
+        // Cek subscription ACTIVE existing untuk user + plan yang sama.
+        // Jika ada, perpanjang expiredAt. Jika tidak, buat baru.
+        const existingSub = await db.subscription.findFirst({
+          where: {
             userId: tx.userId,
             planId: tx.planId,
             status: 'ACTIVE',
-            startsAt: now,
-            expiresAt
+            expiredAt: { gt: now }
           }
         });
 
-        if (tx.plan.type === 'SEWA_BOT' && tx.metadata?.groupJid) {
-          await db.groupRental.create({
+        let subscription;
+        if (existingSub) {
+          subscription = await db.subscription.update({
+            where: { id: existingSub.id },
+            data: { expiredAt }
+          });
+        } else {
+          subscription = await db.subscription.create({
             data: {
               userId: tx.userId,
-              groupJid: tx.metadata.groupJid,
+              planId: tx.planId,
               status: 'ACTIVE',
-              expiresAt
+              startedAt: now,
+              expiredAt
             }
           });
         }
+
+        if (tx.plan.type === 'SEWA_BOT' && groupJid?.endsWith('@g.us')) {
+          await db.groupRental.upsert({
+            where: { workerId_groupJid: { workerId: 'default', groupJid } },
+            update: { subscriptionId: subscription.id, expiredAt },
+            create: { subscriptionId: subscription.id, workerId: 'default', groupJid, expiredAt }
+          });
+        }
+
+        return { tx, subscription };
       });
+
+      if (!updatedTx) {
+        // Duplikat / sudah diproses — tidak ada yang perlu dilakukan.
+        return NextResponse.json({ success: true, message: 'Already processed' });
+      }
     } else if (payload.status === 'EXPIRED' || payload.status === 'FAILED') {
       await prisma.transaction.update({
         where: { id: tx.id },

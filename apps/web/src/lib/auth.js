@@ -4,6 +4,12 @@ import bcrypt from 'bcryptjs';
 import { prisma } from './prisma.js';
 import { provisionFreeTrialIfEligible } from './trial.js';
 
+if (!process.env.NEXTAUTH_SECRET) {
+  throw new Error(
+    'NEXTAUTH_SECRET wajib di-set di environment. Tidak ada fallback default untuk keamanan.'
+  );
+}
+
 export const authOptions = {
   session: { strategy: 'jwt' },
   pages: { signIn: '/login' },

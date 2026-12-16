@@ -1,5 +1,8 @@
 const ORCH_URL = process.env.ORCHESTRATOR_URL || 'http://127.0.0.1:4001';
-const ORCH_SECRET = process.env.ORCHESTRATOR_SECRET || 'dev-secret-change-me';
+const ORCH_SECRET = process.env.ORCHESTRATOR_SECRET;
+if (!ORCH_SECRET) {
+  throw new Error('ORCHESTRATOR_SECRET wajib di-set di environment. Tidak ada fallback default untuk keamanan.');
+}
 
 export async function orchFetch(path, options = {}) {
   const res = await fetch(`${ORCH_URL}${path}`, {
