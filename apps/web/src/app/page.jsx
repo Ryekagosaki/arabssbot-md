@@ -17,7 +17,7 @@ export default function HomePage() {
       </a>
 
       {/* Top Navbar */}
-      <nav className="glass-brutal mb-14 flex flex-wrap items-center justify-between gap-3 px-4 py-4 border-b-2 border-white/20 sm:px-6">
+      <nav className="glass-brutal mb-14 flex flex-wrap items-center justify-between gap-3 px-4 py-3 border-b-2 border-white/20 sm:px-6 sm:py-4">
         <div className="flex items-center gap-3">
           <div className="flex h-10 w-10 items-center justify-center border-2 border-white bg-neon text-void shadow-brutal-white">
             <Bot className="h-6 w-6 stroke-[2.5]" />
@@ -27,12 +27,12 @@ export default function HomePage() {
             <span className="ml-1.5 rounded-brutal bg-electric px-1.5 py-0.5 text-xs font-black text-void">MD</span>
           </div>
         </div>
-        <div className="flex items-center gap-3">
-          <BrutalLink href="/commands" variant="ghost">Commands</BrutalLink>
-          <BrutalLink href="/login" variant="ghost">
+        <div className="flex flex-wrap items-center gap-2 sm:gap-3">
+          <BrutalLink href="/commands" variant="ghost" className="px-3 py-2 text-xs sm:px-4 sm:py-3 sm:text-sm">Commands</BrutalLink>
+          <BrutalLink href="/login" variant="ghost" className="px-3 py-2 text-xs sm:px-4 sm:py-3 sm:text-sm">
             Masuk
           </BrutalLink>
-          <BrutalLink href="/dashboard" variant="primary">
+          <BrutalLink href="/dashboard" variant="primary" className="px-3 py-2 text-xs sm:px-4 sm:py-3 sm:text-sm">
             Dashboard
           </BrutalLink>
         </div>
@@ -74,7 +74,7 @@ export default function HomePage() {
             </span>
           </div>
           <div className="space-y-3 font-mono text-xs text-zinc-300">
-            <p className="text-zinc-500">// 1. Daftar akun -&gt; dapat Trial 24 jam</p>
+            <p className="text-zinc-400">// 1. Daftar akun -&gt; dapat Trial 24 jam</p>
             <p><span className="text-neon">$</span> pairing_mode = <span className="text-electric">&quot;8-DIGIT-CODE&quot;</span></p>
             <p><span className="text-neon">$</span> commands_loaded = <span className="text-white font-bold">499+ MODULES</span></p>
             <p><span className="text-neon">$</span> payment = <span className="text-electric">&quot;TRIPAY QRIS AUTO-ACTIVE&quot;</span></p>

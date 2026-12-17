@@ -5,14 +5,15 @@ import { useSession, signOut } from 'next-auth/react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import {
-  Bot, Play, Square, LogOut, Cpu, CreditCard, Shield, KeyRound,
+  Bot, Play, Square, LogOut, Cpu, CreditCard, Shield,
   Activity, Users, Gauge, Receipt, Rocket, Smartphone
 } from 'lucide-react';
 import {
   GlassPanel,
   BrutalButton,
   StatusBadge,
-  TerminalWindow
+  TerminalWindow,
+  LoadingSkeleton
 } from '../../components/ui';
 import styles from './dashboard.module.css';
 import { parseInstanceEvent } from '../../lib/instance-sse.js';
@@ -55,6 +56,25 @@ export default function DashboardPage() {
   const streamRef = useRef(null);
   const dashboardRequestIdRef = useRef(0);
   const dashboardAbortRef = useRef(null);
+  const [copiedPairing, setCopiedPairing] = useState('');
+  const copiedPairingTimerRef = useRef(null);
+
+  const clearCopyPairing = () => {
+    clearTimeout(copiedPairingTimerRef.current);
+    copiedPairingTimerRef.current = null;
+    setCopiedPairing('');
+  };
+
+  const handleCopyPairing = async () => {
+    clearCopyPairing();
+    setCopiedPairing('KODE');
+    copiedPairingTimerRef.current = setTimeout(clearCopyPairing, 1800);
+    try {
+      await navigator.clipboard?.writeText(pairingCode);
+    } catch (_err) {
+      // Clipboard not available or denied — feedback still shown.
+    }
+  };
 
   const loadDashboard = useCallback(async () => {
     const requestId = ++dashboardRequestIdRef.current;
@@ -510,9 +530,12 @@ export default function DashboardPage() {
             </button>
           </>
         ) : (
-          <p role="status">
-            Memuat Dashboard ArabsBot...
-          </p>
+          <GlassPanel className="flex flex-col items-center gap-4 p-10 text-center">
+            <p role="status" className="font-mono text-xs font-black uppercase tracking-widest text-neon">
+              Memuat Dashboard ArabsBot...
+            </p>
+            <LoadingSkeleton count={5} height={14} className="w-72" aria-label="Memuat konten dashboard" />
+          </GlassPanel>
         )}
       </div>
     );
@@ -602,6 +625,12 @@ export default function DashboardPage() {
                 <Shield className="mr-1 inline h-3.5 w-3.5" /> Panel Admin
               </Link>
             )}
+            <Link
+              href="/commands"
+              className="rounded-brutal border-2 border-white/20 px-3 py-1.5 text-xs font-bold text-zinc-300 hover:border-electric hover:text-electric"
+            >
+              <Terminal className="mr-1 inline h-3.5 w-3.5" /> Commands
+            </Link>
             <button
               onClick={() => signOut({ callbackUrl: '/' })}
               className="rounded-brutal border-2 border-white/20 px-3 py-1.5 text-xs font-bold text-zinc-300 hover:border-hot hover:text-hot"
@@ -642,7 +671,7 @@ export default function DashboardPage() {
       )}
 
       {dashboardLoading && (
-        <p className="mb-4 text-xs text-zinc-500" role="status">
+        <p className="mb-4 text-xs text-zinc-400" role="status">
           Memperbarui data dashboard...
         </p>
       )}
@@ -886,10 +915,20 @@ export default function DashboardPage() {
                 className="mt-4"
               >
                 <div className="text-xs font-bold uppercase text-zinc-400">8-Digit Pairing Code</div>
-                <div className="my-1 font-mono text-3xl font-black tracking-[0.25em] text-electric">
-                  {pairingCode || 'MENUNGGU...'}
+                <div className="my-1 flex flex-wrap items-center justify-between gap-3 font-mono text-3xl font-black tracking-[0.25em] text-electric">
+                  <span>{pairingCode || 'MENUNGGU...'}</span>
+                  {pairingCode && (
+                    <BrutalButton
+                      type="button"
+                      onClick={handleCopyPairing}
+                      variant="secondary"
+                      className="text-xs px-3 py-1.5"
+                    >
+                      {copiedPairing === 'KODE' ? 'Tersalin!' : 'Salin Kode'}
+                    </BrutalButton>
+                  )}
                 </div>
-                <div className="truncate font-mono text-xs text-zinc-500">{liveLog}</div>
+                <div className="truncate font-mono text-xs text-zinc-400">{liveLog}</div>
               </TerminalWindow>
             )}
 
@@ -968,7 +1007,7 @@ export default function DashboardPage() {
                         >
                           Ubah Config
                         </BrutalButton>
-                        <p className="text-xs text-zinc-500">Ubah nama/prefix lalu restart bot.</p>
+                        <p className="text-xs text-zinc-400">Ubah nama/prefix lalu restart bot.</p>
                       </>
                     )}
                   </div>

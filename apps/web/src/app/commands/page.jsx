@@ -4,9 +4,7 @@ import { useEffect, useState, useCallback, useRef } from 'react';
 import Link from 'next/link';
 import { Bot, Search, ArrowLeft, Terminal, X, Loader2 } from 'lucide-react';
 import {
-  GlassPanel,
-  BrutalButton,
-  StatusBadge
+  BrutalButton
 } from '../../components/ui';
 import styles from './commands.module.css';
 
@@ -75,8 +73,26 @@ export default function CommandsPage() {
   const [error, setError] = useState('');
   const [isLoading, setIsLoading] = useState(true);
   const catButtonsRef = useRef([]);
-
   const searchInputRef = useRef(null);
+  const [copiedCmd, setCopiedCmd] = useState('');
+  const copiedTimerRef = useRef(null);
+
+  const clearCopyFeedback = () => {
+    clearTimeout(copiedTimerRef.current);
+    copiedTimerRef.current = null;
+    setCopiedCmd('');
+  };
+
+  const handleCopyCommand = async (cmd) => {
+    clearCopyFeedback();
+    setCopiedCmd(cmd);
+    copiedTimerRef.current = setTimeout(clearCopyFeedback, 1800);
+    try {
+      await navigator.clipboard?.writeText(`.${cmd}`);
+    } catch (_err) {
+      // Clipboard not available or denied — visual feedback still shown.
+    }
+  };
 
   const fetchCommands = useCallback(async () => {
     setIsLoading(true);
@@ -245,12 +261,15 @@ export default function CommandsPage() {
                   </div>
                   <div className={styles.commandChips} role="group" aria-label={`Command ${cat.category}`}>
                     {cat.commands.map((cmd) => (
-                      <span
+                      <button
                         key={cmd}
-                        className={styles.commandChip}
+                        type="button"
+                        onClick={() => handleCopyCommand(cmd)}
+                        aria-label={`Salin command .${cmd}`}
+                        className={`${styles.commandChip} ${copiedCmd === cmd ? styles.commandChipCopied : ''}`}
                       >
-                        .{cmd}
-                      </span>
+                        {copiedCmd === cmd ? 'Disalin!' : `.${cmd}`}
+                      </button>
                     ))}
                   </div>
                 </section>

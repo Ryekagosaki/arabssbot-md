@@ -8,7 +8,7 @@ import {
   Shield, ArrowLeft, Square, Plus, AlertTriangle, RefreshCw, LogOut,
   Users, Package, Bot, Building2, Receipt, Server, LayoutDashboard, Activity
 } from 'lucide-react';
-import { BrutalButton, TerminalWindow } from '../../components/ui';
+import { BrutalButton, TerminalWindow, LoadingSkeleton } from '../../components/ui';
 import styles from './admin.module.css';
 
 const NAV = [
@@ -386,7 +386,16 @@ export default function AdminPage() {
   }
 
   if (loading) {
-    return <div className="p-10 font-mono text-sm text-neon">Memuat konsol operator...</div>;
+    return (
+      <div data-console="admin" className="p-10">
+        <div className="mx-auto flex max-w-3xl flex-col gap-6">
+          <div role="status" className="font-mono text-xs font-black uppercase tracking-widest text-neon">
+            Memuat konsol operator...
+          </div>
+          <LoadingSkeleton count={8} height={14} aria-label="Memuat data konsol operator" />
+        </div>
+      </div>
+    );
   }
 
   const instances = data?.instances ?? [];
@@ -453,7 +462,7 @@ export default function AdminPage() {
                     )}
 
           {loading && data && (
-            <p className="mb-4 text-xs text-zinc-500" role="status">
+            <p className="mb-4 text-xs text-zinc-400" role="status">
               Memperbarui data konsol operator...
             </p>
           )}

@@ -82,6 +82,16 @@ export async function PATCH(req, { params }) {
         { status: orchRes.status }
       );
     }
+
+    // Instance yang belum CONNECTED mendapat pairing code baru; hapus kode lama
+    // agar dashboard tidak menampilkan kode yang sudah kedaluwarsa.
+    if (access.instance.status !== 'CONNECTED' && access.instance.pairingCode) {
+      const fresh = await prisma.botInstance.update({
+        where: { id: access.instance.id },
+        data: { pairingCode: null },
+      });
+      updated.pairingCode = fresh.pairingCode;
+    }
   }
 
   return NextResponse.json({ ok: true, instance: updated, restarted: restart === true });

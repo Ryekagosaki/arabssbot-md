@@ -304,9 +304,20 @@
   transform: translateY(-2px);
 }
 
+.commandChipCopied {
+  border-color: var(--neon);
+  background: var(--neon);
+  color: var(--void);
+  box-shadow: 2px 2px 0 0 var(--neon);
+}
+
 .commandChip:focus-visible {
   outline: 3px solid var(--electric);
   outline-offset: 2px;
+}
+
+.commandChipCopied:focus-visible {
+  outline-color: var(--neon);
 }
 
 .emptyState {

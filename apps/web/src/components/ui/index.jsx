@@ -123,6 +123,7 @@ export function TerminalWindow({ label = 'TERMINAL', status = 'CONNECTED', child
 export { Label } from './Label';
 export { Input } from './Input';
 export { FormField } from './FormField';
+export { LoadingSkeleton } from './LoadingSkeleton';
 
 const DeepScrollStage = Dynamic(() => import('../DeepScrollStage'), { ssr: false });
 export { DeepScrollStage };
