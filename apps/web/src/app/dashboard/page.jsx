@@ -156,6 +156,16 @@ export default function DashboardPage() {
         }
       });
 
+      // Tampilkan kode pairing yang sudah tersimpan di DB saat halaman dibuka/refresh.
+      // Event live tetap mengambil prioritas saat stream aktif.
+      const storedPairing = json.instances.find(
+        (inst) => inst.status === 'PAIRING' && inst.pairingCode
+      );
+      if (storedPairing && !streamRef.current) {
+        setPairingCode(storedPairing.pairingCode);
+        setLiveLog((prev) => prev || 'Kode pairing tersimpan. Masukkan di WhatsApp.');
+      }
+
       setDashboardError('');
 
       return true;
@@ -221,6 +231,11 @@ export default function DashboardPage() {
         if (action.type === 'terminal') {
           es.close();
           if (streamRef.current === es) streamRef.current = null;
+          setLiveLog(action.error
+            ? action.error
+            : action.status === 'CONNECTED'
+              ? 'Bot terhubung. Pairing selesai.'
+              : `Worker ${action.status}. Cek status instance di bawah.`);
           loadDashboard();
         }
       }
@@ -229,11 +244,18 @@ export default function DashboardPage() {
     for (const name of ['status', 'pairing', 'log']) {
       es.addEventListener(name, handle(name));
     }
+    es.onopen = () => {
+      setLiveLog((prev) => (prev === 'Menghubungkan ke orchestrator...' ? 'Terhubung ke orchestrator. Menunggu kode pairing...' : prev));
+    };
     es.onmessage = handle('message');
     es.onerror = () => {
       es.close();
       if (streamRef.current === es) streamRef.current = null;
-      setLiveLog((prev) => (prev === 'Menghubungkan ke orchestrator...' ? 'Koneksi stream terputus. Cek status instance di bawah.' : prev));
+      setLiveLog((prev) => (
+        prev === 'Menghubungkan ke orchestrator...' || prev === 'Terhubung ke orchestrator. Menunggu kode pairing...'
+          ? 'Koneksi stream terputus. Cek status instance di bawah.'
+          : prev
+      ));
     };
   }
 
@@ -677,7 +699,7 @@ export default function DashboardPage() {
       <div className="mb-8 grid gap-6 lg:grid-cols-2">
         {/* AREA 2 — Sewa Bot: nomor owner, tanpa pairing */}
         <section aria-labelledby="sewa-title">
-          <GlassPanel className="h-full p-6" style={{ boxShadow: '5px 5px 0px 0px #FB923C' }}>
+          <GlassPanel className="h-full p-6 shadow-brutal-cyan">
             <div className="mb-4 flex items-center justify-between gap-3">
               <h2 id="sewa-title" className="flex items-center gap-2 text-lg font-black text-white">
                 <Users className="h-5 w-5 text-electric" /> Sewa Bot Grup

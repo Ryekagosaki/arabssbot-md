@@ -143,38 +143,7 @@
   top: 27%;
 }
 
-/* Responsive breakpoints for plane positions */
 
-@media (max-width: 1439px) {
-  .planePair { left: 6%; top: 18%; }
-  .planeLaunch { left: 13%; top: 22%; }
-  .planeCommand { left: 8%; top: 18%; }
-  .planeScale { left: 15%; top: 24%; }
-}
-
-@media (max-width: 1023px) {
-  .planePair { left: 5%; top: 15%; }
-  .planeLaunch { left: 12%; top: 20%; }
-  .planeCommand { left: 7%; top: 16%; }
-  .planeScale { left: 14%; top: 22%; }
-}
-
-@media (max-width: 767px) {
-  .planePair { left: 6%; top: 14%; }
-  .planeLaunch { left: 13%; top: 18%; }
-  .planeCommand { left: 6%; top: 15%; }
-  .planeScale { left: 15%; top: 20%; }
-}
-
-@media (max-width: 320px) {
-  .plane { width: min(90vw, 300px); min-height: 160px; padding: 0.85rem; }
-  .planePair { left: 5%; top: 12%; }
-  .planeLaunch { left: 12%; top: 16%; }
-  .planeCommand { left: 5%; top: 13%; }
-  .planeScale { left: 14%; top: 18%; }
-  .wordmark { left: 3%; font-size: clamp(2rem, 20vw, 5rem); }
-  .stepCard { padding: 0.85rem; }
-}
 
 .planeTag,
 .planeFoot {
@@ -304,18 +273,25 @@
   color: #d4d4d8;
 }
 
-/* Responsive breakpoints — 320 / 390 / 768 / 1024 / 1440, zero horizontal overflow */
+/* Responsive breakpoints — 320 / 389 / 767 / 1023 / 1439, zero horizontal overflow */
 
 @media (max-width: 1439px) {
+  .planePair { left: 6%; top: 18%; }
+  .planeLaunch { left: 13%; top: 22%; }
+  .planeCommand { left: 8%; top: 18%; }
+  .planeScale { left: 15%; top: 24%; }
   .stage { perspective-origin: 50% 46%; }
   .plane { width: min(75vw, 420px); }
   .steps { margin-left: 52%; width: 48%; }
 }
 
 @media (max-width: 1023px) {
+  .planePair { left: 5%; top: 15%; }
+  .planeLaunch { left: 12%; top: 20%; }
+  .planeCommand { left: 7%; top: 16%; }
+  .planeScale { left: 14%; top: 22%; }
   .stage { perspective-origin: 50% 44%; }
   .plane { width: min(80vw, 360px); min-height: 220px; padding: 1.25rem; }
-  .steps { margin-left: 50%; width: 50%; }
   .wordmark { top: 12%; left: 4%; font-size: clamp(3rem, 15vw, 8rem); transform: translateZ(-760px); }
   .steps { margin-top: -100svh; margin-left: 0; width: 100%; padding: 0 5vw 7vh; }
   .step { align-items: flex-end; }
@@ -323,6 +299,10 @@
 }
 
 @media (max-width: 767px) {
+  .planePair { left: 6%; top: 14%; }
+  .planeLaunch { left: 13%; top: 18%; }
+  .planeCommand { left: 6%; top: 15%; }
+  .planeScale { left: 15%; top: 20%; }
   .stage { perspective-origin: 50% 42%; }
   .camera::before, .camera::after { opacity: 0.28; }
   .plane { width: min(85vw, 320px); min-height: 190px; padding: 1.1rem; }
@@ -334,6 +314,16 @@
   }
   .step { align-items: flex-end; }
   .stepCard { padding: 1.25rem; box-shadow: 6px 6px 0 0 var(--accent); }
+}
+
+@media (max-width: 320px) {
+  .plane { width: min(90vw, 300px); min-height: 160px; padding: 0.85rem; }
+  .planePair { left: 5%; top: 12%; }
+  .planeLaunch { left: 12%; top: 16%; }
+  .planeCommand { left: 5%; top: 13%; }
+  .planeScale { left: 14%; top: 18%; }
+  .wordmark { left: 3%; font-size: clamp(2rem, 20vw, 5rem); }
+  .stepCard { padding: 0.85rem; }
 }
 
 @media (max-width: 389px) {

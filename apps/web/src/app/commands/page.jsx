@@ -76,6 +76,8 @@ export default function CommandsPage() {
   const [isLoading, setIsLoading] = useState(true);
   const catButtonsRef = useRef([]);
 
+  const searchInputRef = useRef(null);
+
   const fetchCommands = useCallback(async () => {
     setIsLoading(true);
     setError('');
@@ -125,8 +127,7 @@ export default function CommandsPage() {
 
   const clearSearch = () => {
     setQuery('');
-    const input = document.getElementById('command-search');
-    input?.focus();
+    searchInputRef.current?.focus();
   };
 
   const categories = data.categories ?? [];
@@ -189,6 +190,7 @@ export default function CommandsPage() {
               />
               <input
                 id="command-search"
+                ref={searchInputRef}
                 type="search"
                 value={query}
                 onChange={handleSearchChange}

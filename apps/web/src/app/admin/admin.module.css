@@ -233,7 +233,7 @@
 
 /* Operator command-center layout — sengaja berbeda dari konsol user. */
 .shell {
-  min-height: 100vh;
+  min-height: 100svh;
   background: transparent;
 }
 

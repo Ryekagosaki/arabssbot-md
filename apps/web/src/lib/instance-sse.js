@@ -29,7 +29,7 @@ export function parseInstanceEvent(event, raw) {
     if (payload.pairingCode) actions.push({ type: "pairing", code: payload.pairingCode });
     if (typeof payload.error === "string" && payload.error) actions.push({ type: "log", line: payload.error });
     if (TERMINAL_STATUSES.has(payload.status)) {
-      actions.push({ type: 'terminal', status: payload.status });
+      actions.push({ type: 'terminal', status: payload.status, error: payload.error });
     }
     return actions;
   }
