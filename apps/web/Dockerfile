@@ -8,7 +8,7 @@ COPY apps/web ./apps/web
 
 WORKDIR /app/apps/web
 RUN npm install --legacy-peer-deps
-RUN npx prisma generate --schema=../../packages/db/prisma/schema.prisma
+RUN node scripts/generate-prisma.mjs
 RUN npm run build
 
 EXPOSE 3000
