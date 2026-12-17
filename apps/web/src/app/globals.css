@@ -617,11 +617,6 @@ summary:focus-visible {
     border-right: 2px solid rgba(255, 255, 255, 0.12);
     border-bottom: 0;
   }
-  .closing-grid {
-    flex-direction: column;
-    align-items: flex-start;
-    justify-content: center;
-  }
   .closing-number { font-size: clamp(6rem, 28vw, 10rem); }
 }
 

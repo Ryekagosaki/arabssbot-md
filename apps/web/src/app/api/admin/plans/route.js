@@ -4,12 +4,17 @@ import { authOptions } from '../../../../lib/auth.js';
 import { prisma } from '../../../../lib/prisma.js';
 
 export async function GET() {
-  const session = await getServerSession(authOptions);
-  if (session?.user?.role !== 'SUPERADMIN') {
-    return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
+  try {
+    const session = await getServerSession(authOptions);
+    if (session?.user?.role !== 'SUPERADMIN') {
+      return NextResponse.json({ error: 'Forbidden' }, { status: 403 });
+    }
+    const plans = await prisma.plan.findMany({ orderBy: { priceIdr: 'asc' } });
+    return NextResponse.json({ plans });
+  } catch (err) {
+    console.error('[admin/plans GET]', err);
+    return NextResponse.json({ error: 'Gagal memuat daftar paket' }, { status: 500 });
   }
-  const plans = await prisma.plan.findMany({ orderBy: { priceIdr: 'asc' } });
-  return NextResponse.json({ plans });
 }
 
 export async function POST(req) {
@@ -25,13 +30,18 @@ export async function POST(req) {
     return NextResponse.json({ error: 'Body tidak valid' }, { status: 400 });
   }
   if (body.action === 'TOGGLE' && body.planId) {
-    const existing = await prisma.plan.findUnique({ where: { id: body.planId } });
-    if (!existing) return NextResponse.json({ error: 'Plan not found' }, { status: 404 });
-    const updated = await prisma.plan.update({
-      where: { id: existing.id },
-      data: { isActive: !existing.isActive }
-    });
-    return NextResponse.json({ ok: true, plan: updated });
+    try {
+      const existing = await prisma.plan.findUnique({ where: { id: body.planId } });
+      if (!existing) return NextResponse.json({ error: 'Plan not found' }, { status: 404 });
+      const updated = await prisma.plan.update({
+        where: { id: existing.id },
+        data: { isActive: !existing.isActive }
+      });
+      return NextResponse.json({ ok: true, plan: updated });
+    } catch (err) {
+      console.error('[admin/plans TOGGLE]', err);
+      return NextResponse.json({ error: 'Gagal mengubah status paket' }, { status: 500 });
+    }
   }
 
   const durationInput = Number(body.durationDays ?? 30);
@@ -50,7 +60,7 @@ export async function POST(req) {
     );
   }
 
-  if (!Number.isFinite(priceInput) || priceInput < 0) {
+  if (!Number.isInteger(priceInput) || priceInput < 0) {
     return NextResponse.json(
       { error: 'Harga paket tidak valid.' },
       { status: 400 }

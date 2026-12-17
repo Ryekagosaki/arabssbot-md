@@ -51,7 +51,7 @@ export default function LoginPage() {
   async function handleSubmit(e) {
     e.preventDefault();
 
-    if (loading) return;
+    if (loading || googleLoading) return;
 
     setLoading(true);
     setError('');
@@ -121,7 +121,7 @@ export default function LoginPage() {
   }
 
   async function handleGoogleSignIn() {
-    if (googleLoading) return;
+    if (loading || googleLoading) return;
 
     setGoogleLoading(true);
     setError('');
@@ -233,7 +233,7 @@ export default function LoginPage() {
 
           <BrutalButton
             type="submit"
-            disabled={loading}
+            disabled={loading || googleLoading}
             className={`w-full ${styles.btnPrimary}`}
           >
             {loading ? 'Memproses...' : mode === 'login' ? 'Masuk ke Dashboard' : 'Buat Akun & Klaim Trial'}
@@ -241,20 +241,20 @@ export default function LoginPage() {
         </form>
 
         {hasGoogle && (
-          <div className="my-5 flex items-center gap-3 text-xs font-bold text-zinc-500">
-            <div className="h-px flex-1 bg-white/15" /> ATAU <div className="h-px flex-1 bg-white/15" />
-          </div>
-        )}
+          <>
+            <div className="my-5 flex items-center gap-3 text-xs font-bold text-zinc-400">
+              <div className="h-px flex-1 bg-white/15" /> ATAU <div className="h-px flex-1 bg-white/15" />
+            </div>
 
-        {hasGoogle && (
-          <button
-            type="button"
-            onClick={handleGoogleSignIn}
-            disabled={googleLoading}
-            className="w-full rounded-brutal border-2 border-white/25 bg-surface py-2.5 text-sm font-bold text-white transition hover:border-electric hover:text-electric"
-          >
-            {googleLoading ? 'Memproses...' : 'Lanjutkan dengan Google OAuth'}
-          </button>
+            <button
+              type="button"
+              onClick={handleGoogleSignIn}
+              disabled={loading || googleLoading}
+              className="w-full rounded-brutal border-2 border-white/25 bg-surface py-2.5 text-sm font-bold text-white transition hover:border-electric hover:text-electric"
+            >
+              {googleLoading ? 'Memproses...' : 'Lanjutkan dengan Google OAuth'}
+            </button>
+          </>
         )}
       </GlassPanel>
     </main>
