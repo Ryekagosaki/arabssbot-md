@@ -2,9 +2,10 @@ import crypto from 'crypto';
 
 function getKey() {
   const raw = process.env.ENCRYPTION_KEY;
-  if (!raw) {
+  const WEAK_DEFAULT_KEY = '0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef';
+  if (!raw || (process.env.NODE_ENV === 'production' && raw === WEAK_DEFAULT_KEY)) {
     if (process.env.NODE_ENV === 'production') {
-      throw new Error('FATAL: ENCRYPTION_KEY wajib diset di production.');
+      throw new Error('FATAL: ENCRYPTION_KEY wajib diset dengan key acak di production.');
     }
     return crypto.createHash('sha256').update('dev-only-encryption-key').digest();
   }
