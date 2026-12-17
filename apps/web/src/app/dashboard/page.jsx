@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useSession, signOut } from 'next-auth/react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
@@ -26,6 +26,9 @@ export default function DashboardPage() {
   const { data: session, status } = useSession();
   const router = useRouter();
   const [data, setData] = useState(null);
+  const [dashboardLoading, setDashboardLoading] = useState(true);
+  const [dashboardError, setDashboardError] = useState('');
+
   const [phone, setPhone] = useState('');
   const [botName, setBotName] = useState('ArabsBot MD');
   const [prefix, setPrefix] = useState('.');
@@ -50,28 +53,157 @@ export default function DashboardPage() {
   const [newPrefix, setNewPrefix] = useState('');
   const [configBusy, setConfigBusy] = useState(null);
   const streamRef = useRef(null);
+  const dashboardRequestIdRef = useRef(0);
+  const dashboardAbortRef = useRef(null);
 
-  async function loadDashboard() {
+  const loadDashboard = useCallback(async () => {
+    const requestId = ++dashboardRequestIdRef.current;
+
+    // Cancel any previous request so stale responses don't overwrite fresh data.
+    dashboardAbortRef.current?.abort();
+
+    const controller = new AbortController();
+    dashboardAbortRef.current = controller;
+
+    setDashboardLoading(true);
+    setDashboardError('');
+
     try {
-      const res = await fetch("/api/dashboard");
-      if (res.status === 401) {
-        router.push("/login");
-        return;
+      const res = await fetch('/api/dashboard', {
+        method: 'GET',
+        cache: 'no-store',
+        signal: controller.signal
+      });
+
+      if (requestId !== dashboardRequestIdRef.current) {
+        return false;
       }
-      const json = await res.json();
-      if (!res.ok) throw new Error(json.error || "Gagal memuat dashboard");
-      setData(json);
+
+      if (res.status === 401) {
+        router.replace('/login');
+        return false;
+      }
+
+      const json = await res.json().catch(() => null);
+
+      if (!res.ok) {
+        throw new Error(
+          json?.error ||
+          `Gagal memuat dashboard (HTTP ${res.status}).`
+        );
+      }
+
+      if (
+        !json ||
+        typeof json !== 'object' ||
+        Array.isArray(json)
+      ) {
+        throw new Error('Respons dashboard tidak valid.');
+      }
+
+      // Validasi kontrak data dari /api/dashboard.
+      const requiredArrays = [
+        'subscriptions',
+        'instances',
+        'rentals',
+        'plans',
+        'transactions'
+      ];
+
+      const invalidArray = requiredArrays.find(
+        (key) => !Array.isArray(json[key])
+      );
+
+      if (invalidArray) {
+        throw new Error(
+          `Format respons dashboard tidak valid: ${invalidArray}.`
+        );
+      }
+
+      if (
+        !json.usageToday ||
+        typeof json.usageToday !== 'object' ||
+        Array.isArray(json.usageToday) ||
+        !Array.isArray(json.usageToday.bySubscription)
+      ) {
+        throw new Error('Format data penggunaan dashboard tidak valid.');
+      }
+
+      if (
+        !json.slots ||
+        typeof json.slots !== 'object' ||
+        Array.isArray(json.slots)
+      ) {
+        throw new Error('Format data slot VPS tidak valid.');
+      }
+
+      const usageTotal = Number(json.usageToday.total);
+
+      if (!Number.isFinite(usageTotal) || usageTotal < 0) {
+        throw new Error('Total penggunaan dashboard tidak valid.');
+      }
+
+      // Pastikan hanya request terbaru yang boleh memperbarui state.
+      if (requestId !== dashboardRequestIdRef.current) {
+        return false;
+      }
+
+      setData({
+        ...json,
+        usageToday: {
+          ...json.usageToday,
+          total: usageTotal
+        }
+      });
+
+      setDashboardError('');
+
+      return true;
     } catch (err) {
-      setMsgType('error');
-      setMsg(err?.message || "Gagal memuat dashboard");
-      setData((prev) => prev || { subscriptions: [], plans: [], rentals: [], instances: [], transactions: [], slots: { active: 0, max: 20 }, usageToday: { total: 0, bySubscription: [] } });
+      if (err?.name === 'AbortError') {
+        return false;
+      }
+
+      if (requestId === dashboardRequestIdRef.current) {
+        setDashboardError(
+          err instanceof Error
+            ? err.message
+            : 'Gagal memuat data dashboard.'
+        );
+      }
+
+      return false;
+    } finally {
+      // Request lama tidak boleh mengubah loading state request terbaru.
+      if (requestId === dashboardRequestIdRef.current) {
+        setDashboardLoading(false);
+
+        if (dashboardAbortRef.current === controller) {
+          dashboardAbortRef.current = null;
+        }
+      }
     }
-  }
+  }, [router]);
 
   useEffect(() => {
-    if (status === 'unauthenticated') router.push('/login');
-    if (status === 'authenticated') loadDashboard();
-  }, [status]);
+    if (status === 'unauthenticated') {
+      router.replace('/login');
+      return undefined;
+    }
+
+    if (status !== 'authenticated') {
+      return undefined;
+    }
+
+    void loadDashboard();
+
+    return () => {
+      dashboardRequestIdRef.current += 1;
+
+      dashboardAbortRef.current?.abort();
+      dashboardAbortRef.current = null;
+    };
+  }, [status, router, loadDashboard]);
 
   useEffect(() => () => streamRef.current?.close(), []);
 
@@ -336,8 +468,30 @@ export default function DashboardPage() {
 
   if (!data) {
     return (
-      <div className="flex min-h-screen items-center justify-center font-mono text-sm text-neon">
-        Memuat Dashboard ArabsBot...
+      <div className="flex min-h-screen flex-col items-center justify-center gap-4 px-5 font-mono text-sm text-neon">
+        {dashboardError ? (
+          <>
+            <p
+              role="alert"
+              className="max-w-xl text-center text-sm text-hot"
+            >
+              Gagal memuat dashboard: {dashboardError}
+            </p>
+
+            <button
+              type="button"
+              onClick={() => void loadDashboard()}
+              disabled={dashboardLoading}
+              className="rounded-brutal border-2 border-electric px-4 py-2 font-bold text-electric transition hover:bg-electric hover:text-void disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              {dashboardLoading ? 'Memuat ulang...' : 'Coba Lagi'}
+            </button>
+          </>
+        ) : (
+          <p role="status">
+            Memuat Dashboard ArabsBot...
+          </p>
+        )}
       </div>
     );
   }
@@ -443,6 +597,32 @@ export default function DashboardPage() {
         >
           {msg}
         </div>
+      )}
+
+      {dashboardError && (
+        <div
+          className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-brutal border-2 border-hot bg-hot/10 p-4 text-sm text-hot"
+          role="alert"
+        >
+          <p>
+            Gagal memperbarui data dashboard: {dashboardError}
+          </p>
+
+          <button
+            type="button"
+            onClick={() => void loadDashboard()}
+            disabled={dashboardLoading}
+            className="rounded-brutal border-2 border-hot px-3 py-2 font-bold transition hover:bg-hot hover:text-white disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            Coba Lagi
+          </button>
+        </div>
+      )}
+
+      {dashboardLoading && (
+        <p className="mb-4 text-xs text-zinc-500" role="status">
+          Memperbarui data dashboard...
+        </p>
       )}
 
       {/* AREA 4 — Usage hari ini (AI vs Download, di atas agar terlihat) */}
@@ -813,7 +993,10 @@ export default function DashboardPage() {
                           id={`trial-gid-${plan.id}`}
                           type="text"
                           value={gid}
-                          onChange={(e) => setGroupJids({ ...groupJids, [plan.id]: e.target.value })}
+                          onChange={(e) => setGroupJids((current) => ({
+  ...current,
+  [plan.id]: e.target.value
+}))}
                           placeholder="12036...@g.us"
                           className="w-full rounded-brutal border-2 border-white/20 bg-void px-3 py-1.5 text-xs text-white focus:border-electric focus:outline-none"
                         />
@@ -863,7 +1046,10 @@ export default function DashboardPage() {
                           id={`gid-${plan.id}`}
                           type="text"
                           value={gid}
-                          onChange={(e) => setGroupJids({ ...groupJids, [plan.id]: e.target.value })}
+                          onChange={(e) => setGroupJids((current) => ({
+  ...current,
+  [plan.id]: e.target.value
+}))}
                           placeholder="12036...@g.us"
                           className="w-full rounded-brutal border-2 border-white/20 bg-void px-3 py-1.5 text-xs text-white focus:border-electric focus:outline-none"
                         />
