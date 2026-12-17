@@ -5,7 +5,7 @@ import { useSession, signOut } from 'next-auth/react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import {
-  Bot, Play, Square, LogOut, Cpu, CreditCard, Shield,
+  Bot, Play, Square, LogOut, Cpu, CreditCard, Shield, Terminal,
   Activity, Users, Gauge, Receipt, Rocket, Smartphone
 } from 'lucide-react';
 import {

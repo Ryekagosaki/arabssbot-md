@@ -389,7 +389,6 @@ export default function AdminPage() {
   if (loading) {
     return (
       <div data-console="admin" className="p-10">
-        <ScrollProgress />
         <div className="mx-auto flex max-w-3xl flex-col gap-6">
           <div role="status" className="font-mono text-xs font-black uppercase tracking-widest text-neon">
             Memuat konsol operator...
@@ -421,6 +420,7 @@ export default function AdminPage() {
 
   return (
     <main data-console="admin" className={styles.shell}>
+      <ScrollProgress />
       <header className={styles.topbar}>
         <div className="flex flex-wrap items-center gap-3">
           <span className={styles.brandMark}><Shield className="h-5 w-5" /></span>

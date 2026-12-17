@@ -38,6 +38,11 @@ export const metadata = {
     card: 'summary_large_image',
     title: 'ArabsBot MD — WhatsApp Bot SaaS',
     description: 'Sewa Bot Grup & Jadibot 8-Digit Pairing Code di arabkoding.my.id'
+  },
+  icons: {
+    icon: '/icon.svg',
+    shortcut: '/icon.svg',
+    apple: '/icon.svg'
   }
 };
 
