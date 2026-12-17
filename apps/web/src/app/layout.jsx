@@ -44,7 +44,7 @@ export const metadata = {
 export default function RootLayout({ children }) {
   return (
     <html lang="id" className={`${inter.variable} ${spaceGrotesk.variable} ${jetbrainsMono.variable} dark`}>
-      <body className="min-h-screen bg-void text-zinc-100 antialiased selection:bg-neon selection:text-void">
+      <body className="min-h-[100svh] bg-void text-zinc-100 antialiased selection:bg-neon selection:text-void">
         <Providers>{children}</Providers>
       </body>
     </html>

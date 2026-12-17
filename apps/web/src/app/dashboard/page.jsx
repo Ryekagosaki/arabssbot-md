@@ -18,6 +18,7 @@ import {
 import styles from './dashboard.module.css';
 import { parseInstanceEvent } from '../../lib/instance-sse.js';
 import { validateGroupJid } from '../../lib/provisioning.js';
+import ScrollProgress from '../../components/motion/ScrollProgress';
 
 const isActive = (sub) => sub?.status === 'ACTIVE' && new Date(sub.expiredAt) > new Date();
 const rupiah = (value) => `Rp ${Number(value || 0).toLocaleString('id-ID')}`;
@@ -510,7 +511,7 @@ export default function DashboardPage() {
 
   if (!data) {
     return (
-      <div className="flex min-h-screen flex-col items-center justify-center gap-4 px-5 font-mono text-sm text-neon">
+      <div className="flex min-h-[100svh] flex-col items-center justify-center gap-4 px-5 font-mono text-sm text-neon">
         {dashboardError ? (
           <>
             <p
@@ -597,6 +598,7 @@ export default function DashboardPage() {
 
   return (
     <main data-console="user" className="mx-auto max-w-6xl px-5 py-8">
+      <ScrollProgress />
       {/* AREA 1 — Ringkasan langganan */}
       <header className="mb-8">
         <GlassPanel className="flex flex-wrap items-center justify-between gap-4 px-6 py-4">

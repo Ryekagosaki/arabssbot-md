@@ -7,6 +7,7 @@ import {
   BrutalButton
 } from '../../components/ui';
 import styles from './commands.module.css';
+import ScrollProgress from '../../components/motion/ScrollProgress';
 
 function ErrorState({ error, onRetry }) {
   return (
@@ -164,6 +165,7 @@ export default function CommandsPage() {
   const catKeys = ['ALL', ...categories.map(c => c.category)];
   return (
     <main className={styles.page}>
+      <ScrollProgress />
       <header className={styles.header}>
         <div className={styles.headerTitle}>
           <Bot className="h-6 w-6 text-neon" aria-hidden="true" />

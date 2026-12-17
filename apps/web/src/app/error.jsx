@@ -10,7 +10,7 @@ export default function ErrorPage({ error, reset }) {
 
   return (
     <div
-      className="min-h-screen flex flex-col items-center justify-center p-8 text-center"
+      className="min-h-[100svh] flex flex-col items-center justify-center p-8 text-center"
     >
       <h1 className="text-neon text-4xl font-display font-bold mb-4">Terjadi kesalahan</h1>
       <p className="text-zinc-400 mb-8">Maaf, terjadi gangguan saat memuat halaman ini. Silakan coba lagi.</p>

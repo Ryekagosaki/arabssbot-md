@@ -10,6 +10,7 @@ import {
 } from 'lucide-react';
 import { BrutalButton, TerminalWindow, LoadingSkeleton } from '../../components/ui';
 import styles from './admin.module.css';
+import ScrollProgress from '../../components/motion/ScrollProgress';
 
 const NAV = [
   { id: 'ringkasan', label: 'RINGKASAN', icon: LayoutDashboard },
@@ -388,6 +389,7 @@ export default function AdminPage() {
   if (loading) {
     return (
       <div data-console="admin" className="p-10">
+        <ScrollProgress />
         <div className="mx-auto flex max-w-3xl flex-col gap-6">
           <div role="status" className="font-mono text-xs font-black uppercase tracking-widest text-neon">
             Memuat konsol operator...
