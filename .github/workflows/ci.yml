@@ -14,19 +14,29 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
-      - run: npm install
+      - name: Install root dependencies
+        run: npm install --legacy-peer-deps
       - name: Root check (CONSTRAINTS floor + smoke)
         run: npm run check
       - name: Root smoke test
         run: npm test
       - name: Floor diff guard (0 violation on touched files)
         run: node scripts/check-floor.mjs
+      - name: Install web dependencies
+        working-directory: apps/web
+        run: npm install --legacy-peer-deps
+      - name: Generate Prisma Client
+        working-directory: apps/web
+        env:
+          DATABASE_URL: "postgresql://ci:ci@127.0.0.1:5432/arabsbot"
+        run: npx prisma generate --schema=../../packages/db/prisma/schema.prisma
       - name: Web tests
         working-directory: apps/web
         run: npm test
       - name: Web production build
         working-directory: apps/web
         env:
+          DATABASE_URL: "postgresql://ci:ci@127.0.0.1:5432/arabsbot"
           NEXTAUTH_SECRET: "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
           ORCHESTRATOR_SECRET: "ci-dummy-orch-secret-do-not-use-in-production"
         run: npm run build
