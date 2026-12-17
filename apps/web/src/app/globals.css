@@ -640,3 +640,115 @@ summary:focus-visible {
 .rounded-brutal {
   border-radius: var(--brutal-radius) !important;
 }
+
+/* === LANDING_REDESIGN_MOTION === */
+.border-beam-runner {
+  position: absolute;
+  display: block;
+  background: linear-gradient(90deg, transparent, var(--neon), var(--electric), transparent);
+}
+
+.border-beam-top {
+  top: 0;
+  left: -100%;
+  width: 100%;
+  height: 2px;
+  animation: beam-x 4.5s linear infinite;
+}
+
+.border-beam-bottom {
+  bottom: 0;
+  right: -100%;
+  width: 100%;
+  height: 2px;
+  animation: beam-x-rev 4.5s linear infinite;
+  animation-delay: 2.25s;
+}
+
+.border-beam-right {
+  top: -100%;
+  right: 0;
+  width: 2px;
+  height: 100%;
+  background: linear-gradient(180deg, transparent, var(--electric), var(--neon), transparent);
+  animation: beam-y 4.5s linear infinite;
+  animation-delay: 1.12s;
+}
+
+.border-beam-left {
+  bottom: -100%;
+  left: 0;
+  width: 2px;
+  height: 100%;
+  background: linear-gradient(180deg, transparent, var(--neon), var(--electric), transparent);
+  animation: beam-y-rev 4.5s linear infinite;
+  animation-delay: 3.37s;
+}
+
+@keyframes beam-x {
+  0% { transform: translateX(0); }
+  100% { transform: translateX(200%); }
+}
+@keyframes beam-x-rev {
+  0% { transform: translateX(0); }
+  100% { transform: translateX(-200%); }
+}
+@keyframes beam-y {
+  0% { transform: translateY(0); }
+  100% { transform: translateY(200%); }
+}
+@keyframes beam-y-rev {
+  0% { transform: translateY(0); }
+  100% { transform: translateY(-200%); }
+}
+
+.animated-content {
+  opacity: 0;
+  transform: translateY(var(--ac-distance, 20px));
+  transition: opacity 420ms cubic-bezier(0.2, 0.8, 0.2, 1), transform 420ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  transition-delay: var(--ac-delay, 0ms);
+}
+
+.animated-content.is-visible {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+.marquee-track {
+  animation: marquee-scroll 28s linear infinite;
+}
+
+.marquee-shell:hover .marquee-track {
+  animation-play-state: paused;
+}
+
+@keyframes marquee-scroll {
+  from { transform: translateX(0); }
+  to { transform: translateX(-50%); }
+}
+
+.arch-beam-flow {
+  animation: arch-dash 1.8s linear infinite;
+}
+
+@keyframes arch-dash {
+  from { stroke-dashoffset: 40; }
+  to { stroke-dashoffset: 0; }
+}
+
+.faq-item summary::-webkit-details-marker {
+  display: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .border-beam-runner,
+  .marquee-track,
+  .arch-beam-flow {
+    animation: none !important;
+  }
+  .animated-content {
+    opacity: 1 !important;
+    transform: none !important;
+    transition: none !important;
+  }
+}
