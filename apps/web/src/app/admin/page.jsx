@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useSession, signOut } from 'next-auth/react';
 import Link from 'next/link';
@@ -22,7 +22,20 @@ const NAV = [
 ];
 
 const rupiah = (value) => `Rp ${Number(value || 0).toLocaleString('id-ID')}`;
-const tanggal = (value) => new Date(value).toLocaleDateString('id-ID');
+const tanggal = (value) => {
+  if (!value) return '—';
+
+  const date = new Date(value);
+
+  if (Number.isNaN(date.getTime())) {
+    return '—';
+  }
+
+  return new Intl.DateTimeFormat('id-ID', {
+    dateStyle: 'medium',
+    timeZone: 'Asia/Jakarta'
+  }).format(date);
+};
 
 export default function AdminPage() {
   const router = useRouter();
@@ -38,101 +51,338 @@ export default function AdminPage() {
   const [priceIdr, setPriceIdr] = useState(25000);
   const [dailyAiLimit, setDailyAiLimit] = useState(30);
   const [dailyDlLimit, setDailyDlLimit] = useState(50);
+  const [actionBusy, setActionBusy] = useState('');
+  const requestIdRef = useRef(0);
+  const abortRef = useRef(null);
+  const mountedRef = useRef(false);
 
-  async function load() {
-    setLoading(true);
+  const load = useCallback(async () => {
+    const requestId = ++requestIdRef.current;
+
+    abortRef.current?.abort();
+
+    const controller = new AbortController();
+    abortRef.current = controller;
+
     setError(null);
+
     try {
-      const res = await fetch('/api/admin/overview');
-      if (res.status === 401 || res.status === 403) {
-        router.push('/dashboard');
-        return;
+      const res = await fetch('/api/admin/overview', {
+        method: 'GET',
+        cache: 'no-store',
+        signal: controller.signal
+      });
+
+      if (requestId !== requestIdRef.current) {
+        return false;
       }
-      if (!res.ok) throw new Error('Gagal memuat data admin');
-      setData(await res.json());
+
+      if (res.status === 401 || res.status === 403) {
+        router.replace('/dashboard');
+        return false;
+      }
+
+      const json = await res.json().catch(() => null);
+
+      if (!res.ok) {
+        throw new Error(
+          json?.error || `Gagal memuat data admin (HTTP ${res.status}).`
+        );
+      }
+
+      if (!json || typeof json !== 'object' || Array.isArray(json)) {
+        throw new Error('Respons admin tidak valid.');
+      }
+
+      const requiredArrays = [
+        'instances',
+        'transactions',
+        'users',
+        'plans',
+        'rentals'
+      ];
+
+      const invalidArray = requiredArrays.find(
+        (key) => !Array.isArray(json[key])
+      );
+
+      if (invalidArray) {
+        throw new Error(`Data admin tidak valid: ${invalidArray}.`);
+      }
+
+      if (!json.slots || typeof json.slots !== 'object') {
+        throw new Error('Data slot orchestrator tidak valid.');
+      }
+
+      if (!json.usageToday || typeof json.usageToday !== 'object') {
+        throw new Error('Data penggunaan tidak valid.');
+      }
+
+      const numericFields = [
+        'usersCount',
+        'activeSubs',
+        'subsSewaBot',
+        'subsJadibot',
+        'revenuePaid',
+        'revenueToday'
+      ];
+
+      for (const field of numericFields) {
+        const value = Number(json[field]);
+
+        if (!Number.isFinite(value) || value < 0) {
+          throw new Error(`Nilai statistik ${field} tidak valid.`);
+        }
+      }
+
+      if (requestId !== requestIdRef.current) {
+        return false;
+      }
+
+      setData(json);
+      setError(null);
+
+      return true;
     } catch (err) {
-      setError(err.message || 'Gagal memuat data admin');
+      if (err?.name === 'AbortError') {
+        return false;
+      }
+
+      if (requestId === requestIdRef.current) {
+        setError(
+          err instanceof Error
+            ? err.message
+            : 'Gagal memuat data admin.'
+        );
+      }
+
+      return false;
     } finally {
-      setLoading(false);
+      if (requestId === requestIdRef.current) {
+        setLoading(false);
+
+        if (abortRef.current === controller) {
+          abortRef.current = null;
+        }
+      }
+    }
+  }, [router]);
+
+  useEffect(() => {
+    mountedRef.current = true;
+
+    if (status === 'unauthenticated') {
+      router.replace('/login');
+    } else if (status === 'authenticated') {
+      void load();
+    }
+
+    return () => {
+      mountedRef.current = false;
+
+      requestIdRef.current += 1;
+
+      abortRef.current?.abort();
+      abortRef.current = null;
+    };
+  }, [status, router, load]);
+
+  async function runAdminAction(key, callback) {
+    if (actionBusy) {
+      return false;
+    }
+
+    setActionBusy(key);
+    setError(null);
+
+    try {
+      await callback();
+
+      return true;
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : 'Aksi admin gagal.'
+      );
+
+      return false;
+    } finally {
+      setActionBusy('');
     }
   }
 
-  useEffect(() => {
-    if (status === 'unauthenticated') {
-      router.push('/login');
-      return;
-    }
-    if (status === 'authenticated') {
-      load();
-    }
-  }, [status]);
-
   async function confirmForceStop(instanceId) {
-    try {
+    if (!instanceId) return;
+
+    await runAdminAction(`force-stop:${instanceId}`, async () => {
       const res = await fetch('/api/admin/overview', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action: 'FORCE_STOP', instanceId })
+        headers: {
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({
+          action: 'FORCE_STOP',
+          instanceId
+        })
       });
+
       const json = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(json.error || 'Force stop gagal');
+
+      if (!res.ok) {
+        throw new Error(json.error || 'Force stop gagal.');
+      }
+
       setConfirming(null);
-      load();
-    } catch (err) {
-      setError(err.message || 'Force stop gagal');
-      setConfirming(null);
-    }
+
+      const refreshed = await load();
+
+      if (!refreshed) {
+        setError('Force stop berhasil, tetapi data dashboard gagal diperbarui.');
+      }
+    });
   }
 
   async function confirmExtend(subscriptionId, days) {
-    try {
+    if (!subscriptionId || ![7, 30].includes(Number(days))) {
+      setError('Parameter perpanjangan subscription tidak valid.');
+      return;
+    }
+
+    await runAdminAction(`extend:${subscriptionId}`, async () => {
       const res = await fetch('/api/admin/overview', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action: 'EXTEND_SUB', subscriptionId, days })
+        headers: {
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({
+          action: 'EXTEND_SUB',
+          subscriptionId,
+          days: Number(days)
+        })
       });
+
       const json = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(json.error || 'Perpanjang gagal');
+
+      if (!res.ok) {
+        throw new Error(json.error || 'Perpanjangan subscription gagal.');
+      }
+
       setExtending(null);
-      load();
-    } catch (err) {
-      setError(err.message || 'Perpanjang gagal');
-      setExtending(null);
-    }
+
+      const refreshed = await load();
+
+      if (!refreshed) {
+        setError('Subscription berhasil diperpanjang, tetapi data gagal diperbarui.');
+      }
+    });
   }
 
   async function togglePlan(planId) {
-    try {
+    if (!planId) return;
+
+    await runAdminAction(`toggle-plan:${planId}`, async () => {
       const res = await fetch('/api/admin/plans', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action: 'TOGGLE', planId })
+        headers: {
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({
+          action: 'TOGGLE',
+          planId
+        })
       });
+
       const json = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(json.error || 'Toggle paket gagal');
-      load();
-    } catch (err) {
-      setError(err.message || 'Toggle paket gagal');
-    }
+
+      if (!res.ok) {
+        throw new Error(json.error || 'Toggle paket gagal.');
+      }
+
+      const refreshed = await load();
+
+      if (!refreshed) {
+        setError('Status paket berhasil diubah, tetapi data gagal diperbarui.');
+      }
+    });
   }
 
   async function createPlan(e) {
     e.preventDefault();
-    try {
+
+    const normalizedName = String(name).trim();
+    const normalizedDuration = Number(durationDays);
+    const normalizedPrice = Number(priceIdr);
+    const normalizedAiLimit = Number(dailyAiLimit);
+    const normalizedDlLimit = Number(dailyDlLimit);
+
+    if (!normalizedName) {
+      setError('Nama paket wajib diisi.');
+      return;
+    }
+
+    if (
+      !Number.isInteger(normalizedDuration) ||
+      normalizedDuration < 1 ||
+      normalizedDuration > 180
+    ) {
+      setError('Durasi paket harus antara 1 sampai 180 hari.');
+      return;
+    }
+
+    if (!Number.isFinite(normalizedPrice) || normalizedPrice < 0) {
+      setError('Harga paket tidak valid.');
+      return;
+    }
+
+    if (
+      !Number.isInteger(normalizedAiLimit) ||
+      normalizedAiLimit < 0
+    ) {
+      setError('Kuota AI tidak valid.');
+      return;
+    }
+
+    if (
+      !Number.isInteger(normalizedDlLimit) ||
+      normalizedDlLimit < 0
+    ) {
+      setError('Kuota download tidak valid.');
+      return;
+    }
+
+    await runAdminAction('create-plan', async () => {
       const res = await fetch('/api/admin/plans', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ name, type, durationDays, priceIdr, dailyAiLimit, dailyDlLimit })
+        headers: {
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({
+          name: normalizedName,
+          type,
+          durationDays: normalizedDuration,
+          priceIdr: normalizedPrice,
+          dailyAiLimit: normalizedAiLimit,
+          dailyDlLimit: normalizedDlLimit
+        })
       });
+
       const json = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(json.error || 'Buat paket gagal');
+
+      if (!res.ok) {
+        throw new Error(json.error || 'Gagal membuat paket.');
+      }
+
       setName('');
       setDailyAiLimit(30);
       setDailyDlLimit(50);
-      load();
-    } catch (err) {
-      setError(err.message || 'Buat paket gagal');
-    }
+
+      const refreshed = await load();
+
+      if (!refreshed) {
+        setError('Paket berhasil dibuat, tetapi data gagal diperbarui.');
+      }
+    });
   }
 
   if (loading) {
@@ -201,6 +451,12 @@ export default function AdminPage() {
               </BrutalButton>
             </div>
                     )}
+
+          {loading && data && (
+            <p className="mb-4 text-xs text-zinc-500" role="status">
+              Memperbarui data konsol operator...
+            </p>
+          )}
 
           {data && (
             <>
@@ -273,7 +529,13 @@ export default function AdminPage() {
                 <input id="admin-dl-limit" type="number" min={0} value={dailyDlLimit} onChange={(e) => setDailyDlLimit(Number(e.target.value))} className={styles.input} />
               </div>
               <div className="lg:col-span-1">
-                <BrutalButton type="submit"><Plus className="mr-1 inline h-3.5 w-3.5" /> Tambah Paket</BrutalButton>
+                <BrutalButton
+                  type="submit"
+                  disabled={Boolean(actionBusy)}
+                >
+                  <Plus className="mr-1 inline h-3.5 w-3.5" />
+                  {actionBusy === 'create-plan' ? 'Menyimpan...' : 'Tambah Paket'}
+                </BrutalButton>
               </div>
             </form>
             {plans.length ? (
@@ -288,10 +550,11 @@ export default function AdminPage() {
                     </div>
                     <button
                       onClick={() => togglePlan(p.id)}
+                      disabled={Boolean(actionBusy)}
                       className={`${styles.toggle} ${p.isActive ? styles.active : styles.inactive}`}
                       aria-pressed={p.isActive}
                     >
-                      {p.isActive ? 'AKTIF' : 'NONAKTIF'}
+                      {actionBusy === `toggle-plan:${p.id}` ? 'Memproses...' : p.isActive ? 'AKTIF' : 'NONAKTIF'}
                     </button>
                   </div>
                 ))}
@@ -314,18 +577,42 @@ export default function AdminPage() {
                       <span className={styles.mono}>{inst.status}</span>
                       {confirming === inst.id ? (
                         <>
-                          <BrutalButton onClick={() => confirmForceStop(inst.id)} variant="danger" className="text-xs px-3">Ya, Force Stop</BrutalButton>
+                          <BrutalButton
+                            onClick={() => confirmForceStop(inst.id)}
+                            disabled={Boolean(actionBusy)}
+                            variant="danger"
+                            className="text-xs px-3"
+                          >
+                            Ya, Force Stop
+                          </BrutalButton>
                           <BrutalButton onClick={() => setConfirming(null)} variant="ghost" className="text-xs px-3">Batal</BrutalButton>
                         </>
                       ) : (
                         <>
-                          <BrutalButton onClick={() => setConfirming(inst.id)} variant="hot" className="text-xs px-3">
+                          <BrutalButton
+                            onClick={() => setConfirming(inst.id)}
+                            disabled={Boolean(actionBusy)}
+                            variant="hot"
+                            className="text-xs px-3"
+                          >
                             <Square className="mr-1 inline h-3.5 w-3.5" /> Force Stop
                           </BrutalButton>
                           {inst.subscription?.id && (
                             <>
-                              <BrutalButton onClick={() => confirmExtend(inst.subscription.id, 7)} variant="ghost" className="text-xs px-3" title="Perpanjang 7 hari">+7h</BrutalButton>
-                              <BrutalButton onClick={() => confirmExtend(inst.subscription.id, 30)} variant="ghost" className="text-xs px-3" title="Perpanjang 30 hari">+30h</BrutalButton>
+                              <BrutalButton
+                                onClick={() => confirmExtend(inst.subscription.id, 7)}
+                                disabled={Boolean(actionBusy)}
+                                variant="ghost"
+                                className="text-xs px-3"
+                                title="Perpanjang 7 hari"
+                              >+7h</BrutalButton>
+                              <BrutalButton
+                                onClick={() => confirmExtend(inst.subscription.id, 30)}
+                                disabled={Boolean(actionBusy)}
+                                variant="ghost"
+                                className="text-xs px-3"
+                                title="Perpanjang 30 hari"
+                              >+30h</BrutalButton>
                             </>
                           )}
                         </>
@@ -355,8 +642,20 @@ export default function AdminPage() {
                         <td>
                           {r.subscription?.id && (
                             <>
-                              <BrutalButton onClick={() => confirmExtend(r.subscription.id, 7)} variant="ghost" className="text-xs px-2" title="Perpanjang 7 hari">+7h</BrutalButton>
-                              <BrutalButton onClick={() => confirmExtend(r.subscription.id, 30)} variant="ghost" className="text-xs px-2" title="Perpanjang 30 hari">+30h</BrutalButton>
+                            <BrutalButton
+                                onClick={() => confirmExtend(r.subscription.id, 7)}
+                                disabled={Boolean(actionBusy)}
+                                variant="ghost"
+                                className="text-xs px-2"
+                                title="Perpanjang 7 hari"
+                              >+7h</BrutalButton>
+                              <BrutalButton
+                                onClick={() => confirmExtend(r.subscription.id, 30)}
+                                disabled={Boolean(actionBusy)}
+                                variant="ghost"
+                                className="text-xs px-2"
+                                title="Perpanjang 30 hari"
+                              >+30h</BrutalButton>
                             </>
                           )}
                         </td>

@@ -34,12 +34,56 @@ export async function POST(req) {
     return NextResponse.json({ ok: true, plan: updated });
   }
 
-  const durationDays = Math.min(Math.max(Number(body.durationDays) || 30, 1), 180);
-  const priceIdr = Math.max(Number(body.priceIdr) || 0, 0);
-  const dailyAiLimit = Math.max(Number(body.dailyAiLimit) || 30, 0);
-  const dailyDlLimit = Math.max(Number(body.dailyDlLimit) || 50, 0);
+  const durationInput = Number(body.durationDays ?? 30);
+  const priceInput = Number(body.priceIdr ?? 0);
+  const aiLimitInput = Number(body.dailyAiLimit ?? 30);
+  const dlLimitInput = Number(body.dailyDlLimit ?? 50);
+
+  if (
+    !Number.isInteger(durationInput) ||
+    durationInput < 1 ||
+    durationInput > 180
+  ) {
+    return NextResponse.json(
+      { error: 'Durasi paket harus antara 1 sampai 180 hari.' },
+      { status: 400 }
+    );
+  }
+
+  if (!Number.isFinite(priceInput) || priceInput < 0) {
+    return NextResponse.json(
+      { error: 'Harga paket tidak valid.' },
+      { status: 400 }
+    );
+  }
+
+  if (!Number.isInteger(aiLimitInput) || aiLimitInput < 0) {
+    return NextResponse.json(
+      { error: 'Kuota AI tidak valid.' },
+      { status: 400 }
+    );
+  }
+
+  if (!Number.isInteger(dlLimitInput) || dlLimitInput < 0) {
+    return NextResponse.json(
+      { error: 'Kuota download tidak valid.' },
+      { status: 400 }
+    );
+  }
+
+  const durationDays = durationInput;
+  const priceIdr = priceInput;
+  const dailyAiLimit = aiLimitInput;
+  const dailyDlLimit = dlLimitInput;
   const type = body.type === 'SEWA_BOT' ? 'SEWA_BOT' : 'JADIBOT';
-  const name = String(body.name || 'Paket Custom').trim();
+  const name = String(body.name ?? '').trim();
+
+  if (!name || name.length > 100) {
+    return NextResponse.json(
+      { error: 'Nama paket wajib diisi dan maksimal 100 karakter.' },
+      { status: 400 }
+    );
+  }
   const slug = String(body.slug || `${type.toLowerCase()}-${durationDays}d-${Date.now()}`)
     .toLowerCase()
     .replace(/[^a-z0-9-]/g, '-');

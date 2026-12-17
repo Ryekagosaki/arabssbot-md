@@ -231,54 +231,6 @@
 
 /* Removed dead classes: dialog, dialogActions, dialogOverlay */
 
-.row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  border: 2px solid var(--line);
-  background: rgba(18, 18, 23, 0.6);
-  padding: 0.75rem 1rem;
-  gap: 1rem;
-}
-
-.toggle {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-height: 44px;
-  border: 2px solid;
-  padding: 0.5rem 1rem;
-  font-weight: 900;
-  font-size: 0.75rem;
-  text-transform: uppercase;
-  cursor: pointer;
-  border-radius: 0;
-  transition: transform 120ms ease, box-shadow 120ms ease;
-}
-
-.toggle:active {
-  transform: translate(2px, 2px);
-}
-
-.toggle:focus-visible {
-  outline: 3px solid var(--electric);
-  outline-offset: 2px;
-}
-
-.toggle.active {
-  background: var(--neon);
-  color: var(--void);
-  border-color: var(--neon);
-  box-shadow: 4px 4px 0 0 var(--neon);
-}
-
-.toggle.inactive {
-  background: var(--hot);
-  color: #fff;
-  border-color: #fff;
-  box-shadow: 4px 4px 0 0 #fff;
-}
-
 /* Operator command-center layout — sengaja berbeda dari konsol user. */
 .shell {
   min-height: 100vh;
