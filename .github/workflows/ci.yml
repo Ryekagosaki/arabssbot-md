@@ -29,7 +29,7 @@ jobs:
         working-directory: apps/web
         env:
           DATABASE_URL: "postgresql://ci:ci@127.0.0.1:5432/arabsbot"
-        run: npx prisma generate --schema=../../packages/db/prisma/schema.prisma
+        run: node scripts/generate-prisma.mjs
       - name: Web tests
         working-directory: apps/web
         run: npm test
