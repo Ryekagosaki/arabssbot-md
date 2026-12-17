@@ -2,15 +2,56 @@ import http from "node:http";
 import fs from "node:fs";
 import path from "node:path";
 import { spawn } from "node:child_process";
+import { timingSafeEqual } from "node:crypto";
+import { StringDecoder } from "node:string_decoder";
+
+function isValidSecret(incoming) {
+  if (typeof incoming !== "string" || !incoming) return false;
+  const a = Buffer.from(incoming);
+  const b = Buffer.from(SECRET);
+  return a.length === b.length && timingSafeEqual(a, b);
+}
 import { fileURLToPath } from "node:url";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
+
+// Load konfigurasi khusus Orchestrator, bukan seluruh apps/web/.env.
+const LOCAL_ENV_FILE = path.join(__dirname, ".env");
+
+if (fs.existsSync(LOCAL_ENV_FILE)) {
+  if (typeof process.loadEnvFile !== "function") {
+    console.error("[orchestrator] FATAL: Node.js minimal 20.12 diperlukan untuk memuat .env.");
+    process.exit(1);
+  }
+
+  try {
+    process.loadEnvFile(LOCAL_ENV_FILE);
+    console.log("[orchestrator] konfigurasi lokal berhasil dimuat.");
+  } catch (err) {
+    console.error("[orchestrator] FATAL: gagal memuat konfigurasi:", err.message);
+    process.exit(1);
+  }
+}
+
 const PORT = Number(process.env.ORCHESTRATOR_PORT || 4000);
-const SECRET = process.env.INTERNAL_API_SECRET || process.env.ORCHESTRATOR_SECRET || "dev-internal-secret";
-if (process.env.NODE_ENV === "production" && SECRET === "dev-internal-secret") {
-  console.error("[orchestrator] FATAL: INTERNAL_API_SECRET / ORCHESTRATOR_SECRET wajib diset di production.");
+
+// ORCHESTRATOR_SECRET adalah satu-satunya sumber secret kanonis.
+// Web API memvalidasi header x-internal-secret terhadap variabel ini.
+const SECRET = process.env.ORCHESTRATOR_SECRET;
+
+if (!SECRET || !SECRET.trim()) {
+  console.error("[orchestrator] FATAL: ORCHESTRATOR_SECRET wajib diset.");
   process.exit(1);
 }
+
+if (
+  process.env.INTERNAL_API_SECRET &&
+  process.env.INTERNAL_API_SECRET !== SECRET
+) {
+  console.error("[orchestrator] FATAL: INTERNAL_API_SECRET berbeda dari ORCHESTRATOR_SECRET.");
+  process.exit(1);
+}
+
 const MAX_SLOTS = Number(process.env.MAX_JADIBOT_SLOTS || 20);
 const ROOT_DIR = path.resolve(__dirname, "../..");
 
@@ -40,9 +81,12 @@ function broadcast(tenantId, event, data) {
 }
 
 function normalizePairingCode(code) {
-  const digits = String(code || "").replace(/-/g, "");
-  if (digits.length === 8) return digits.slice(0, 4) + "-" + digits.slice(4);
-  return code;
+  const compact = String(code || "").replace(/[-\s]/g, "");
+  if (!/^[A-Z0-9]{8,9}$/i.test(compact)) return code;
+  // Pairing code WhatsApp modern berupa 8 karakter alfanumerik (mis. 3VADKZNC).
+  // Format lama 8 digit ditampilkan sebagai AAAA-BBBB agar mudah dibaca.
+  if (/^\d{8}$/.test(compact)) return compact.slice(0, 4) + "-" + compact.slice(4);
+  return compact.toUpperCase();
 }
 
 async function syncInstance(tenantId, status, pairingCode) {
@@ -90,11 +134,32 @@ function spawnTenantWorker(tenantId, phoneNumber, expiredAtMs, isSewaBot = false
   const authDir = path.join(ROOT_DIR, "data", "tenants", tenantId, "auth");
   fs.mkdirSync(authDir, { recursive: true });
 
+  // Creds yang belum terdaftar (pairing gagal/expired) selalu ditolak WA dengan
+  // 401 saat dipakai ulang. Reset agar restart menghasilkan pairing code baru.
+  let resetAuth = false;
+  try {
+    const credsPath = path.join(authDir, "creds.json");
+    if (fs.existsSync(credsPath)) {
+      const creds = JSON.parse(fs.readFileSync(credsPath, "utf8"));
+      if (creds && creds.registered === false) {
+        for (const name of fs.readdirSync(authDir)) {
+          fs.rmSync(path.join(authDir, name), { recursive: true, force: true });
+        }
+        resetAuth = true;
+        console.log(`[orchestrator] auth tenant ${tenantId} belum terdaftar; direset untuk pairing baru.`);
+      }
+    }
+  } catch (err) {
+    console.warn(`[orchestrator] gagal memeriksa auth tenant ${tenantId}:`, err.message);
+  }
+
+  const previousCode = workers.get(tenantId)?.pairingCode || null;
   const entry = {
     child: null,
     status: "PAIRING",
     phoneNumber,
-    pairingCode: null,
+    pairingCode: resetAuth ? null : previousCode,
+    terminalStatus: null,
     expiredAtMs,
     listeners: workers.get(tenantId)?.listeners || new Set(),
     isSewaBot,
@@ -121,14 +186,29 @@ function spawnTenantWorker(tenantId, phoneNumber, expiredAtMs, isSewaBot = false
   entry.child = child;
   child.stdin?.on("error", (err) => console.warn(`[orchestrator] stdin error tenant ${tenantId}:`, err.message));
 
+  let stdoutBuffer = "";
   child.stdout.on("data", (chunk) => {
-    const txt = chunk.toString();
+    stdoutBuffer += chunk.toString();
+    const lines = stdoutBuffer.split(/\r?\n/);
+    stdoutBuffer = lines.pop() || "";
+    const txt = lines.join("\n");
     const codeMatch = txt.match(/KODE PAIRING KAMU:\s*([A-Z0-9-]{8,9})/i);
-    if (codeMatch) {
+    if (codeMatch && codeMatch[1] !== entry.pairingCode) {
       const rawCode = codeMatch[1];
       entry.pairingCode = normalizePairingCode(rawCode);
+      console.log(`[orchestrator] pairing code tenant ${tenantId}: ${entry.pairingCode}`);
       broadcast(tenantId, "pairing", { pairingCode: entry.pairingCode });
-      syncInstance(tenantId, entry.status, entry.pairingCode);
+      broadcast(tenantId, "status", { status: "PAIRING", pairingCode: entry.pairingCode });
+      syncInstance(tenantId, "PAIRING", entry.pairingCode);
+    }
+    if (/sesi logout|logged ?out|ws\.close\s+code 401|code 401/i.test(txt)) {
+      entry.status = "ERROR";
+      entry.terminalStatus = "ERROR";
+      const error = "Sesi WhatsApp tidak valid/logout. Reset pairing diperlukan.";
+      broadcast(tenantId, "status", { status: "ERROR", error });
+      syncInstance(tenantId, "ERROR", entry.pairingCode);
+      console.warn(`[orchestrator] tenant ${tenantId}: ${error}`);
+      return;
     }
     if (entry.status !== "CONNECTED" && /\b(bot connected|terhubung|connection open)\b/i.test(txt) && !/\bdisconnected\b/i.test(txt)) {
       entry.status = "CONNECTED";
@@ -137,10 +217,12 @@ function spawnTenantWorker(tenantId, phoneNumber, expiredAtMs, isSewaBot = false
     }
   });
 
+  const stderrDecoder = new StringDecoder("utf8");
   child.stderr.on("data", (chunk) => {
-    const txt = chunk.toString();
+    const txt = stderrDecoder.write(chunk);
     if (/fatal|uncaught|exception/i.test(txt)) {
       entry.status = "ERROR";
+      entry.terminalStatus = "ERROR";
       broadcast(tenantId, "status", { status: "ERROR", error: txt.slice(0, 500) });
       syncInstance(tenantId, entry.status, entry.pairingCode);
     }
@@ -148,9 +230,10 @@ function spawnTenantWorker(tenantId, phoneNumber, expiredAtMs, isSewaBot = false
 
   child.on("exit", () => {
     if (workers.get(tenantId)?.child === child) {
-      entry.status = "STOPPED";
-      broadcast(tenantId, "status", { status: "STOPPED" });
-      syncInstance(tenantId, entry.status, entry.pairingCode);
+      const finalStatus = entry.terminalStatus || "STOPPED";
+      entry.status = finalStatus;
+      broadcast(tenantId, "status", { status: finalStatus });
+      syncInstance(tenantId, finalStatus, entry.pairingCode);
       workers.delete(tenantId);
     }
   });
@@ -167,48 +250,113 @@ function spawnTenantWorker(tenantId, phoneNumber, expiredAtMs, isSewaBot = false
 async function restoreActiveSessions() {
   const webUrl = process.env.WEB_INTERNAL_URL || "http://127.0.0.1:3000";
   const maxAttempts = 10;
-  let attempt = 0;
+  const requestTimeoutMs = 15000;
 
-  while (attempt < maxAttempts) {
-    attempt++;
+  for (let attempt = 1; attempt <= maxAttempts; attempt++) {
     try {
       const res = await fetch(`${webUrl}/api/internal/instances/active`, {
         headers: { "x-internal-secret": SECRET },
-        signal: AbortSignal.timeout(5000),
+        signal: AbortSignal.timeout(requestTimeoutMs),
       });
-      if (!res.ok) throw new Error(`web responded ${res.status}`);
+
+      // Kesalahan autentikasi tidak akan berubah menjadi benar setelah retry.
+      if (res.status === 401 || res.status === 403) {
+        const err = new Error(
+          `Web menolak autentikasi (HTTP ${res.status}). Periksa ORCHESTRATOR_SECRET.`
+        );
+        err.retryable = false;
+        throw err;
+      }
+
+      if (!res.ok) {
+        const err = new Error(`web responded ${res.status}`);
+        err.retryable =
+          res.status === 408 ||
+          res.status === 429 ||
+          res.status >= 500;
+        throw err;
+      }
 
       const data = await res.json();
 
-      // Restore worker default (SEWA_BOT) jika ada rental aktif dan owner phone tersedia.
+      // Restore worker default (SEWA_BOT) jika ada rental aktif.
       if (data.hasActiveSewaBot && data.ownerPhone && !workers.has("default")) {
-        console.log(`[orchestrator] restore SEWA_BOT worker (default) untuk nomor ${data.ownerPhone}`);
-        workers.set("default", spawnTenantWorker("default", data.ownerPhone, 0, true, {}));
+        console.log(
+          `[orchestrator] restore SEWA_BOT worker (default) untuk nomor ${data.ownerPhone}`
+        );
+        workers.set(
+          "default",
+          spawnTenantWorker("default", data.ownerPhone, 0, true, {})
+        );
       }
 
-      // Restore setiap jadibot aktif yang authDir-nya sudah ada (creds.json).
-      for (const inst of (data.jadibot || [])) {
+      // Restore setiap JADIBOT aktif yang authDir-nya memiliki creds.json.
+      for (const inst of data.jadibot || []) {
         if (!inst.id || workers.has(inst.id)) continue;
+
         const authDir = path.join(ROOT_DIR, "data", "tenants", inst.id, "auth");
         const credsPath = path.join(authDir, "creds.json");
+
         let credsExist = false;
-        try { credsExist = fs.existsSync(credsPath); } catch { credsExist = false; }
+        try {
+          credsExist = fs.existsSync(credsPath);
+        } catch {
+          credsExist = false;
+        }
+
         if (!credsExist) continue;
-        const expiredAtMs = inst.expiredAt ? new Date(inst.expiredAt).getTime() : 0;
+
+        const expiredAtMs = inst.expiredAt
+          ? new Date(inst.expiredAt).getTime()
+          : 0;
+
         if (expiredAtMs > 0 && Date.now() > expiredAtMs) continue;
-        console.log(`[orchestrator] restore JADIBOT worker ${inst.id} (${inst.phoneNumber})`);
-        workers.set(inst.id, spawnTenantWorker(inst.id, inst.phoneNumber || "", expiredAtMs, false, {}));
+
+        console.log(
+          `[orchestrator] restore JADIBOT worker ${inst.id} (${inst.phoneNumber})`
+        );
+
+        workers.set(
+          inst.id,
+          spawnTenantWorker(
+            inst.id,
+            inst.phoneNumber || "",
+            expiredAtMs,
+            false,
+            {}
+          )
+        );
       }
 
-      console.log(`[orchestrator] restoreActiveSessions selesai (percobaan ${attempt})`);
+      console.log(
+        `[orchestrator] restoreActiveSessions selesai (percobaan ${attempt})`
+      );
       return;
+
     } catch (err) {
-      console.warn(`[orchestrator] restoreActiveSessions gagal (percobaan ${attempt}/${maxAttempts}):`, err?.message || err);
-      const backoffMs = Math.min(1000 * attempt, 10000);
-      await new Promise((r) => setTimeout(r, backoffMs));
+      if (err?.retryable === false) {
+        console.error(
+          `[orchestrator] restoreActiveSessions dihentikan: ${err.message}`
+        );
+        return;
+      }
+
+      console.warn(
+        `[orchestrator] restoreActiveSessions gagal (percobaan ${attempt}/${maxAttempts}):`,
+        err?.message || err
+      );
+
+      // Jangan tidur setelah percobaan terakhir.
+      if (attempt < maxAttempts) {
+        const backoffMs = Math.min(1000 * attempt, 10000);
+        await new Promise((resolve) => setTimeout(resolve, backoffMs));
+      }
     }
   }
-  console.warn('[orchestrator] restoreActiveSessions gagal setelah semua percobaan, web mungkin belum siap.');
+
+  console.error(
+    `[orchestrator] restoreActiveSessions gagal setelah ${maxAttempts} percobaan. Worker belum dipulihkan.`
+  );
 }
 
 setInterval(() => {
@@ -249,7 +397,7 @@ const server = http.createServer(async (req, res) => {
     return;
   }
 
-  if (req.headers["x-internal-secret"] !== SECRET) {
+  if (!isValidSecret(req.headers["x-internal-secret"])) {
     res.writeHead(401, { "Content-Type": "application/json" });
     res.end(JSON.stringify({ error: "Unauthorized" }));
     return;
@@ -260,7 +408,7 @@ const server = http.createServer(async (req, res) => {
     res.end(JSON.stringify({
       active: workers.size,
       max: MAX_SLOTS,
-      available: Math.max(0, MAX_SLOTS - workers.size),
+      available: Math.max(0, MAX_SLOTS - [...workers.keys()].filter((k) => k !== "default").length),
       instances: [...workers.entries()].map(([id, w]) => ({
         tenantId: id,
         status: w.status,
@@ -302,7 +450,7 @@ const server = http.createServer(async (req, res) => {
       res.end(JSON.stringify({ error: `Slot penuh (${jadibotCount}/${MAX_SLOTS} Jadibot aktif)` }));
       return;
     }
-
+    
     if (workers.has(tenantId)) {
       const oldChild = workers.get(tenantId).child;
       terminateChild(tenantId, oldChild, "restart");

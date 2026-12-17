@@ -38,26 +38,34 @@ export async function createTripayTransaction({
     .update(`${merchantCode}${merchantRef}${amount}`)
     .digest('hex');
 
-  const res = await fetch(`${BASE_URL}/transaction/create`, {
-    method: 'POST',
-    headers: {
-      Authorization: `Bearer ${apiKey}`,
-      'Content-Type': 'application/json'
-    },
-    body: JSON.stringify({
-      method,
-      merchant_ref: merchantRef,
-      amount,
-      customer_name: customerName,
-      customer_email: customerEmail,
-      order_items: orderItems,
-      return_url: returnUrl,
-      expired_time: Math.floor(Date.now() / 1000) + 24 * 60 * 60,
-      signature
-    })
-  });
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 15000);
+  let res;
+  try {
+    res = await fetch(`${BASE_URL}/transaction/create`, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${apiKey}`,
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify({
+        method,
+        merchant_ref: merchantRef,
+        amount,
+        customer_name: customerName,
+        customer_email: customerEmail,
+        order_items: orderItems,
+        return_url: returnUrl,
+        expired_time: Math.floor(Date.now() / 1000) + 24 * 60 * 60,
+        signature
+      }),
+      signal: controller.signal
+    });
+  } finally {
+    clearTimeout(timer);
+  }
 
-  const data = await res.json();
+  const data = await res.json().catch(() => ({}));
   if (!res.ok || !data?.success) {
     throw new Error(data?.message || 'Gagal membuat transaksi Tripay');
   }

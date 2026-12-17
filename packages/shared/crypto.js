@@ -1,7 +1,13 @@
 import crypto from 'crypto';
 
 function getKey() {
-  const raw = process.env.ENCRYPTION_KEY || '0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef';
+  const raw = process.env.ENCRYPTION_KEY;
+  if (!raw) {
+    if (process.env.NODE_ENV === 'production') {
+      throw new Error('FATAL: ENCRYPTION_KEY wajib diset di production.');
+    }
+    return crypto.createHash('sha256').update('dev-only-encryption-key').digest();
+  }
   if (/^[0-9a-fA-F]{64}$/.test(raw)) return Buffer.from(raw, 'hex');
   return crypto.createHash('sha256').update(raw).digest();
 }
